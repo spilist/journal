@@ -18,13 +18,75 @@
 // 내던 실제 결함이 **측정되지 않는다.**
 
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pid } from 'node:process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
 const CACHE_DIR = join(tmpdir(), 'journal-state-harness')
+const require = createRequire(import.meta.url)
+const SVELTE_VERSION = JSON.parse(
+  readFileSync(require.resolve('svelte/package.json'), 'utf8'),
+).version
+const SVELTE_RUNTIME = import.meta.resolve('svelte/internal/client')
+const HARNESS_SOURCE = readFileSync(fileURLToPath(import.meta.url), 'utf8')
+
+/**
+ * 컴파일 캐시 키. **클론 경로와 컴파일러 버전을 반드시 포함한다.**
+ *
+ * 소스 해시만 쓰면 다른 클론이 만든 산출물을 재사용한다. 그 산출물에는 만든 클론의
+ * 절대 경로가 박혀 있어, 테스트가 엉뚱한 클론의 Journal·store·sync를 섞어 부른다.
+ * 결과는 거짓 실패이거나, 더 나쁘게는 엉뚱한 코드를 검사하는 거짓 통과다.
+ *
+ * @param {string} source
+ * @param {string} checkout
+ * @param {string} svelteVersion
+ * @param {string} runtime
+ * @param {string} harnessSource
+ * @returns {string}
+ */
+export function harnessCacheKey(source, checkout, svelteVersion, runtime, harnessSource) {
+  return createHash('sha256')
+    .update(JSON.stringify([source, checkout, svelteVersion, runtime, harnessSource]))
+    .digest('hex')
+    .slice(0, 16)
+}
+
+/**
+ * 캐시 키에 들어가는 실제 환경값. 테스트가 이 값을 직접 대조한다.
+ *
+ * @returns {{checkout: string, svelteVersion: string, runtime: string, harnessSource: string}}
+ */
+export function harnessCacheIdentity() {
+  return {
+    checkout: HERE,
+    svelteVersion: SVELTE_VERSION,
+    runtime: SVELTE_RUNTIME,
+    harnessSource: HARNESS_SOURCE,
+  }
+}
+
+/**
+ * @param {string} source
+ * @returns {string}
+ */
+export function harnessCachePath(source) {
+  const { checkout, svelteVersion, runtime, harnessSource } = harnessCacheIdentity()
+  return join(
+    CACHE_DIR,
+    `${harnessCacheKey(source, checkout, svelteVersion, runtime, harnessSource)}.mjs`,
+  )
+}
 
 /** @type {Promise<{ Journal: new () => any }> | null} */
 let loaded = null
@@ -39,11 +101,11 @@ export function loadJournal() {
   loaded = (async () => {
     const source = readFileSync(join(HERE, 'state.svelte.js'), 'utf8')
 
-    // **소스 해시로 디스크에 캐시한다.** 컴파일러를 부르는 데 4초 넘게 드는데 이 파일은
-    // 대부분의 실행에서 안 바뀐다. 캐시가 없으면 게이트가 8초에서 13초가 된다.
-    // 소스가 바뀌면 해시가 바뀌어 자동으로 다시 컴파일된다 — 낡은 캐시를 쓸 수 없다.
+    // **소스·클론 경로·컴파일러 버전·런타임·하네스 변환 로직으로 캐시한다.**
+    // 컴파일러를 부르는 데 4초 넘게 드는데 이 값들은 대부분의 실행에서 안 바뀐다.
+    // 하나라도 바뀌면 자동으로 다시 컴파일된다.
     mkdirSync(CACHE_DIR, { recursive: true })
-    const out = join(CACHE_DIR, `${createHash('sha256').update(source).digest('hex').slice(0, 16)}.mjs`)
+    const out = harnessCachePath(source)
 
     if (!existsSync(out)) {
       const { compileModule } = await import('svelte/compiler')
@@ -59,9 +121,19 @@ export function loadJournal() {
       // 런타임은 조건부 export라 여기서 풀어 박는다.
       code = code.replace(
         /'svelte\/internal\/client'/g,
-        JSON.stringify(import.meta.resolve('svelte/internal/client')),
+        JSON.stringify(SVELTE_RUNTIME),
       )
-      writeFileSync(out, code)
+
+      // 같은 클론에서 게이트 둘이 겹쳐도 덜 쓰인 파일을 import하지 않는다.
+      const tmp = `${out}.${pid}.${Math.random().toString(36).slice(2)}.tmp`
+      try {
+        writeFileSync(tmp, code)
+        renameSync(tmp, out)
+      } catch (error) {
+        if (!existsSync(out)) throw error
+      } finally {
+        rmSync(tmp, { force: true })
+      }
     }
     return import(pathToFileURL(out).href)
   })()
