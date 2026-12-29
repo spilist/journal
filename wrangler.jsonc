@@ -7,7 +7,7 @@
   "compatibility_date": "2026-07-26",
   // 사적인 저널이다. *.workers.dev로 열리면 Access를 우회하는 문이 하나 생긴다.
   "workers_dev": false,
-  "main": "./worker/index.js",
+  "main": "./worker/index.ts",
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
