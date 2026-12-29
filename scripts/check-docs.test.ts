@@ -106,7 +106,7 @@ test('본문에서 AC 번호를 인용하는 건 선언이 아니다', () => {
   assert.deepEqual(
     scanAcIds([
       { file: 'docs/spec.md', text: '| **AC-22** | `unit` | 어떤 기준 |' },
-      { file: 'docs/handoff.md', text: '`AC-22`가 가장 중요하다. AC-22 를 먼저 볼 것.' },
+      { file: 'docs/roadmap.md', text: '`AC-22`가 가장 중요하다. AC-22 를 먼저 볼 것.' },
     ]),
     [],
   )

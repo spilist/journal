@@ -18,7 +18,7 @@ test('프로덕션으로 세는 것과 안 세는 것', () => {
   for (const f of ['src/lib/legacy.js', 'worker/legacy.mjs']) {
     assert.equal(isProduction(f), true, 'JS가 다시 들어와도 래칫에서 빠지지 않는다')
   }
-  for (const f of ['vite.config.ts', 'eslint.config.ts', 'docs/handoff.md', 'index.html']) {
+  for (const f of ['vite.config.ts', 'eslint.config.ts', 'docs/roadmap.md', 'index.html']) {
     assert.equal(isProduction(f), false, f)
   }
 })

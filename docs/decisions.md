@@ -9,7 +9,7 @@
 | 스키마·동기화 프로토콜·수용 기준 | [구현 계약](./spec-first-slice.md) |
 | UI 원칙과 그 근거 | [디자인 원칙](./design-principles.md) |
 | 우선순위와 미룬 것 | [로드맵](./roadmap.md) |
-| 현재 상태와 막힌 지점 | [인수인계](./handoff.md) |
+| 현재 상태와 막힌 지점 | [로드맵](./roadmap.md) |
 
 ## 규칙
 
