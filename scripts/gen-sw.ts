@@ -34,7 +34,7 @@ function walk(dir: string): string[] {
  * 서비스워커 소스. **파일 시스템을 안 만지는 순수 함수라 테스트가 돌릴 수 있다** —
  * 여기 있는 규칙 둘(옛 셸에 갇히지 않기·오프라인 백지 안 되기)이 서로를 상쇄한 적이
  * 있어서, 문자열을 검사하는 게 아니라 **실제로 실행해** 확인한다
- * ([gen-sw.test.js](./gen-sw.test.js)).
+ * ([gen-sw.test.ts](./gen-sw.test.ts)).
  *
  * @param version 캐시 이름
  * @param assets 캐시할 경로

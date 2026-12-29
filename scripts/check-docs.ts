@@ -15,7 +15,7 @@
 // **하지 않는 것**: 백틱 토큰 규약(AGENTS.md 두 번째 줄). 실측 44건 중 대부분이
 // `.js`·`.gitignore`처럼 정당한 개념 토큰이라 기계화하면 잡음만 남는다.
 //
-// 순수 부분(`scanLinks`)은 [check-docs.test.js](./check-docs.test.js)가 지킨다.
+// 순수 부분(`scanLinks`)은 [check-docs.test.ts](./check-docs.test.ts)가 지킨다.
 // **강제하는 코드가 자기 검증이 없으면 조용히 0건을 내고 아무도 모른다.**
 
 import { execFileSync } from 'node:child_process'

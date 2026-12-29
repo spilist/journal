@@ -64,7 +64,7 @@ dependency upgrade · old service worker tab · 국제화 일반.
   봐야 한다.
 - **`AC-12`·`AC-19`·`AC-25`~`AC-27`·UI-1~3·`P-6`** — 절차는
   [operator-acceptance.md](./operator-acceptance.md)에 있다.
-- **`*.svelte` 7개와 `sync.js`·`autogrow.js`·`main.js`의 브라우저 경계** —
+- **`*.svelte` 7개와 `sync.ts`·`autogrow.ts`·`main.ts`의 브라우저 경계** —
   `reach` 기준선은 [scripts/reach-baseline.txt](../scripts/reach-baseline.txt)다.
   실제 브라우저 복구·quota/private-mode는 사람 수용으로 남는다.
 

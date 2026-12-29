@@ -1,7 +1,7 @@
 // `/api/*`만 처리한다. 나머지는 정적 자산이 Worker보다 먼저 응답한다
 // (`wrangler.jsonc`의 `run_worker_first`).
 //
-// **병합 규칙은 여기 없다** — `src/lib/merge.js`의 `pushVerdict` 하나를 클라이언트와
+// **병합 규칙은 여기 없다** — `src/lib/merge.ts`의 `pushVerdict` 하나를 클라이언트와
 // 공유한다. 규칙이 두 곳에 있으면 언젠가 갈라진다.
 
 import { pushVerdict } from '../src/lib/merge.ts'
@@ -274,7 +274,7 @@ export default {
       // **검증을 try 안에 둔다.** JWKS fetch 실패(콜드 아이솔레이트에서 certs가 5xx)나
       // 망가진 base64가 여기서 던지는데, 밖이면 Workers의 HTML 1101 페이지가 나가고
       // 클라이언트는 비-JSON을 재로그인으로 읽는다 (`F-4`) — 새로고침해도 안 풀린다.
-      // 실패는 언제나 JSON이어야 한다는 게 `access.js`가 선언한 계약이다.
+      // 실패는 언제나 JSON이어야 한다는 게 `access.ts`가 선언한 계약이다.
       const auth = await verifyAccess(request, env)
       if (!auth.ok) return json({ error: 'unauthenticated', reason: auth.reason }, 401)
 

@@ -8,6 +8,8 @@
     "lib": ["ESNext"],
     "types": ["@cloudflare/workers-types"],
     "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true

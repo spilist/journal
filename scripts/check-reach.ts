@@ -24,9 +24,9 @@ const BASELINE = 'scripts/reach-baseline.txt'
  * @param file
  */
 export function isProduction(file: string): boolean {
-  if (!/^(src|worker|scripts)\/.*\.(ts|svelte)$/.test(file)) return false
+  if (!/^(src|worker|scripts)\/.*\.(js|mjs|ts|svelte)$/.test(file)) return false
   if (file.includes('.test.') || file.includes('.harness.')) return false
-  return !/\.config\.ts$/.test(file)
+  return !/\.config\.(js|ts)$/.test(file)
 }
 
 /**
@@ -66,7 +66,7 @@ function reachedNames() {
   )
   const names = new Set()
   for (const line of out.split('\n')) {
-    const m = /^#\s+([\w.-]+\.(?:ts|svelte))\s*\|/.exec(line)
+    const m = /^#\s+([\w.-]+\.(?:js|mjs|ts|svelte))\s*\|/.exec(line)
     if (m) names.add(m[1])
   }
   return names

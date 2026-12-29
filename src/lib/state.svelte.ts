@@ -1,4 +1,4 @@
-// 화면이 쓰는 상태와 동작. 순수 규칙은 `merge.js`·`markdown.js`에 있고 여기는
+// 화면이 쓰는 상태와 동작. 순수 규칙은 `merge.ts`·`markdown.ts`에 있고 여기는
 // 그것들을 IndexedDB와 화면에 잇는다.
 
 import { addDays, isCalendarDate, kstDate } from './date.ts'
@@ -298,7 +298,7 @@ export class Journal {
       const otherWins = other.updatedAt > mine.updatedAt
       const loser = otherWins ? mine : other
       const winner = otherWins ? other : mine
-      // 개정 스냅샷은 자동 밀봉본이라 사본을 만들지 않는다 (`D11`) — `merge.js`의
+      // 개정 스냅샷은 자동 밀봉본이라 사본을 만들지 않는다 (`D11`) — `merge.ts`의
       // 두 사본 경로와 같은 예외다.
       if (loser.kind !== 'revision' && hasContent(loser) && describe(loser) !== describe(winner)) {
         kept.push({ target: loser.key, text: describe(loser), at: loser.updatedAt })
@@ -809,7 +809,7 @@ export class Journal {
    * 그날과 **같은 `# 26-08-03` 두 개**로 나가고, 다시 가져올 때 하나가 「파일에 두 번
    * 나옴」으로 건너뛰어진다. 그 파일만 들고 복원하면 하루치가 사라진다 (불변식 3).
    *
-   * 같은 가드가 그래프도 지킨다 — `series.js`의 전체 스팬은 earliest→today를 하루씩
+   * 같은 가드가 그래프도 지킨다 — `series.ts`의 전체 스팬은 earliest→today를 하루씩
    * 걷는 루프라, 연도 하나가 어긋나면 그 루프가 65만 회가 된다.
    *
    * @param date
@@ -1266,7 +1266,7 @@ export class Journal {
           raced += 1
           // **그래도 `syncedAt`은 보낸 판본까지 올린다.** 서버는 그걸 받았다는 게
           // 사실인데, 로컬에 안 남기면 다음 push가 **내가 방금 올린 내 글자**를
-          // 「못 본 값」으로 오해해 사본을 만든다 — `merge.js`가 피하려던 「편집 한 번에
+          // 「못 본 값」으로 오해해 사본을 만든다 — `merge.ts`가 피하려던 「편집 한 번에
           // 배지 하나」가 정확히 여기서 난다. 같은 이유로 `isDiverged`도 내 메아리를
           // 분기로 세어 거짓 배너를 띄운다.
           // **더티는 그대로다** — 지금 값이 더 새로우므로 다음 올리기에서 다시 간다.
