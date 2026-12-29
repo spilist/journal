@@ -1,6 +1,8 @@
 {
   // TypeScript로 옮기지 않는다. `.js`와 `.svelte`를 그대로 두고 타입만 본다.
   // 값이 나오는 곳은 JSDoc이 붙은 경계(parse/assist/layout)이지 확장자가 아니다.
+  // TS7의 Svelte 검사는 content mapper가 있어야 한다.
+  "contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
   "compilerOptions": {
     "target": "ESNext",
     "module": "ESNext",

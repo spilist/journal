@@ -23,14 +23,15 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260724.1",
     "@eslint/js": "^10.0.1",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^5.0.3",
     "@types/node": "^26.1.1",
     "eslint": "^10.8.0",
     "eslint-plugin-svelte": "^3.22.0",
     "globals": "^17.7.0",
     "svelte": "^5.19.0",
-    "svelte-check": "^4.7.3",
-    "typescript": "^5.9.3",
+    "svelte-check": "^4.8.2",
+    "typescript": "^7.1.2",
     "vite": "^6.0.11",
     "wrangler": "^4.118.0"
   }
