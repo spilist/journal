@@ -4,6 +4,9 @@
   "version": "0.0.0",
   "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": "^22.19.0 || >=24"
+  },
   "scripts": {
     "dev": "vite --host",
     "build": "vite build && node scripts/gen-sw.mjs",
@@ -30,8 +33,5 @@
     "typescript": "^5.9.3",
     "vite": "^6.0.11",
     "wrangler": "^4.118.0"
-  },
-  "overrides": {
-    "undici": "7.29.0"
   }
 }
