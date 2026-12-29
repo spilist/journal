@@ -1,5 +1,5 @@
-# quality 스킬 어댑터. 부트스트랩이 `typescript-quality` 프리셋을 얹었는데 이 리포는
-# TypeScript도, pytest도, CI도, lefthook도 쓰지 않는다 (AGENTS.md `스택`).
+# quality 스킬 어댑터. TypeScript는 쓰지만 pytest·CI·lefthook는 쓰지 않는다
+# (docs/development.md `스택`).
 # **없는 게이트를 선언해두면 다음 세션이 그걸 찾으러 다닌다** — 실제 표면만 남긴다.
 version: 1
 repo: journal.stdy.blog
@@ -24,17 +24,22 @@ gate_commands:
 
 canonical_markdown_surfaces:
   - AGENTS.md
-  - CLAUDE.md
   - README.md
+  - docs/development.md
+  - docs/documentation.md
 
 concept_paths:
   - README.md
+  - docs/operating-principles.md
+  - docs/development.md
+  - docs/documentation.md
+  - docs/decisions.md
   - docs/spec-first-slice.md
   - docs/roadmap.md
   - docs/handoff.md
   - docs/operator-acceptance.md
-  # 결정·전제의 **정본**이다 (AGENTS.md `핵심 메모리 표면`). `D1`~`D20`이 여기 있어
-  # 개념 드리프트를 볼 자리로는 여기가 제일 중요하다.
+  # 결정·전제의 **정본**이다. `D1`~`D26`이 여기 있어 개념 드리프트를 볼 자리로는
+  # 여기가 제일 중요하다.
   - charness-artifacts/ideation/2026-07-26-concept-ideation.md
 
 # 커버리지 도구가 없다 — `npm test`는 node:test만 돌리고 계측을 하지 않는다.

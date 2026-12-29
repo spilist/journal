@@ -447,7 +447,7 @@ CREATE TABLE revision (                  -- D11: 하루 1개. 키가 곧 제약�
 - 테스트는 `npm test` — 순수 함수와 워커 경계를 포함한 모든 Node 테스트를 실행한다
 - Cloudflare Workers + D1, 커스텀 도메인 `journal.stdy.blog`, `workers_dev: false`
 - **테스트 픽스처는 지어낸 문장을 쓴다.** `references/sample.md`의 본문을 복사하지
-  않는다 (AGENTS.md `사용자 데이터를 다룰 때`)
+  않는다 ([운영 원칙](./operating-principles.md) `사적 데이터`)
 
 ## Success Criteria
 

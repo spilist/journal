@@ -4,7 +4,8 @@
 > 구현 계약은 [`spec-first-slice.md`](./spec-first-slice.md), 순서는
 > [`ui-improvement-plan.md`](./ui-improvement-plan.md), 제품 판단은
 > [`charness-artifacts/ideation/2026-07-26-concept-ideation.md`](../charness-artifacts/ideation/2026-07-26-concept-ideation.md)에 둔다.
-> 이 문서는 `AGENTS.md`·아이데이션·구현 계약보다 높은 권위를 갖지 않는다.
+> 이 문서는 [운영 원칙](./operating-principles.md)·아이데이션·구현 계약보다 높은
+> 권위를 갖지 않는다.
 
 ## 한 문장
 
