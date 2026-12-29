@@ -135,7 +135,7 @@ journal.stdy.blog에서 에이전트가 지켜야 할 운영 계약.
 | 항목 | 선택 |
 |---|---|
 | 프레임워크 | Svelte 5 (룬) + Vite. SvelteKit 아님 — SPA 하나면 충분하다 |
-| 언어 | **TypeScript.** `.ts` + Svelte `lang=ts` + `tsconfig` (검사기는 TS 7, ESLint는 TS 6 API) |
+| 언어 | **TypeScript.** `.ts` + Svelte `lang=ts` + `tsconfig` (검사기는 `tsrs`/TS 7, ESLint는 TS 6 API) |
 | 포맷터 | **Prettier 안 씀.** 린터가 취향을 다투면 신호가 잡음에 묻힌다 |
 | 린트 | eslint + eslint-plugin-svelte 권장 설정만. **`npm run lint`는 [마크다운 링크 검사](./scripts/check-docs.ts)도 함께 돈다** |
 | 테스트 | `npm test`. 순수 함수(파서·조립·동기화 병합·그래프)와 워커 경계를 Node 테스트로 검증한다 |

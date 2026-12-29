@@ -93,8 +93,8 @@ dependency upgrade · old service worker tab · 국제화 일반.
 - **주·월 회고 화면** — 그래프를 써본 뒤 판단한다.
 - **`conflict` 사본을 서버로 올릴지** — 지금은 로컬 전용이다.
 - **TypeScript 전환 완료 (2026-12-29)** — 소스는 `.ts`, Svelte는 `lang=ts`다.
-  검사기는 TS 7(`@typescript/native`)이고 ESLint는 TS 6 API(`typescript` 별칭)를
-  나란히 쓴다. 런타임 의존성 0개는 유지한다.
+  검사기는 `tsrs`(TS 7)이고 ESLint는 TS 6 API(`typescript` 별칭)를 나란히 쓴다.
+  런타임 의존성 0개는 유지한다.
 
 ## References
 
