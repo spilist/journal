@@ -1,5 +1,4 @@
 {
-  // 전환기에는 남은 .js도 검사한다. 마지막 .js가 사라지면 allowJs/checkJs를 뺀다.
   "contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
   "compilerOptions": {
     "target": "ESNext",
@@ -7,8 +6,6 @@
     "moduleResolution": "bundler",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": ["svelte", "vite/client"],
-    "allowJs": true,
-    "checkJs": true,
     "allowImportingTsExtensions": true,
     "strict": true,
     "noEmit": true,
@@ -17,13 +14,9 @@
     "skipLibCheck": true
   },
   "include": [
-    "src/**/*.js",
     "src/**/*.ts",
     "src/**/*.svelte",
-    "scripts/**/*.mjs",
-    "scripts/**/*.js",
     "scripts/**/*.ts",
-    "*.js",
     "*.ts"
   ],
   "exclude": ["node_modules", "dist"]

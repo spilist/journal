@@ -6,8 +6,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { createD1 } from './d1.harness.js'
-import { applyPush, parseSince, pullSince, readOne, writeStatement } from './index.js'
+import { createD1 } from './d1.harness.ts'
+import { applyPush, parseSince, pullSince, readOne, writeStatement } from './index.ts'
 
 /**
  * @param {string} key

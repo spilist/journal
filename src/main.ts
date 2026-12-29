@@ -11,4 +11,4 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   })
 }
 
-export default mount(App, { target: /** @type {HTMLElement} */ (document.getElementById('app')) })
+export default mount(App, { target: document.getElementById('app') as HTMLElement })

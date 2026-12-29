@@ -4,15 +4,18 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { scanAcIds, scanLinks } from './check-docs.mjs'
+import { scanAcIds, scanLinks } from './check-docs.ts'
 
 /** 전부 있는 것으로 친다 — 규약 위반만 보는 케이스에 쓴다. */
 const anything = () => true
 /** 전부 없는 것으로 친다. */
 const nothing = () => false
 
-/** @param {string} text @param {(t: string) => boolean | null} [lookup] */
-const scan = (text, lookup = anything) => scanLinks(text, lookup).map((p) => p.message)
+/** @param text @param lookup */
+const scan = (
+  text: string,
+  lookup: (t: string) => boolean | null = anything,
+): string[] => scanLinks(text, lookup).map((p) => p.message)
 
 test('맨 상대 링크를 잡는다', () => {
   assert.equal(scan('[로드맵](roadmap.md)').length, 1)

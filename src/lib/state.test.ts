@@ -1,4 +1,4 @@
-// `state.svelte.js`의 동기화 경로. **여기 있는 케이스는 전부 실제로 났던 결함이다** —
+// `state.svelte.ts`의 동기화 경로. **여기 있는 케이스는 전부 실제로 났던 결함이다** —
 // 2026-08-03 하루에 자초한 넷 중 셋이 이 파일에서 났고, 그때 이 테스트가 없었다.
 //
 // 본문은 **지어낸 문장**이다 (AGENTS.md `사용자 데이터를 다룰 때`).
@@ -6,16 +6,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { freshJournal } from './state.harness.js'
+import { freshJournal } from './state.harness.ts'
 
 const KEY = 'log:2026-08-03:오늘'
 
 /**
- * @param {string} text
- * @param {number} updatedAt
- * @param {number} syncedAt
+ * @param text
+ * @param updatedAt
+ * @param syncedAt
  */
-const rec = (text, updatedAt, syncedAt) => ({
+const rec = (text: string, updatedAt: number, syncedAt: number) => ({
   key: KEY,
   kind: 'log',
   data: { text },
@@ -595,7 +595,7 @@ test('다른 탭 판본이 들어오면 이전 텍스트 세션이 그 판본을
 
   assert.equal(journal.records[key].data.text, '지어낸 원본 문장')
   assert.notEqual(journal.records[key].data.text, '다른 탭의 지어낸 문장')
-  assert.ok(journal.conflicts.some((/** @type {{text: string}} */ c) => c.text === '지어낸 이 탭 문장'))
+  assert.ok(journal.conflicts.some((c: { text: string }) => c.text === '지어낸 이 탭 문장'))
 })
 
 test('2000~2099 밖 날짜로는 이동하지 않는다 — export 형식이 두 자리 연도다', async () => {
@@ -666,9 +666,7 @@ test('가져오기의 이벤트 섹션이 같은 키로 들어간다 (D24)', asy
   const { journal, store } = await freshJournal()
   const preview = journal.previewImport('# 26-08-03\n\n## 이벤트\n지어낸 가져온 사건\n')
   assert.equal(preview.days, 1)
-  const write = preview.writes.find(
-    (/** @type {{key: string, data: {text: string}}} */ w) => w.key === 'log:2026-08-03:이벤트',
-  )
+  const write = preview.writes.find((w) => w.key === 'log:2026-08-03:이벤트')
   assert.equal(write?.data.text, '지어낸 가져온 사건')
 
   const result = await journal.applyImport(preview.writes)
@@ -680,6 +678,6 @@ test('빈 이벤트는 가져오기 항목을 만들지 않는다 (D24)', async 
   const { journal } = await freshJournal()
   const preview = journal.previewImport('# 26-08-03\n\n## 오늘\n지어낸 문단\n')
   assert.ok(
-    !preview.writes.some((/** @type {{key: string}} */ w) => w.key === 'log:2026-08-03:이벤트'),
+    !preview.writes.some((w) => w.key === 'log:2026-08-03:이벤트'),
   )
 })

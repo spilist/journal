@@ -7,14 +7,14 @@
 // **창은 그래프의 것이다.** 한때 내려받기 범위이기도 했는데(`S-2`), 화면 다른 곳의
 // 상태가 푸터 버튼의 결과를 바꾸는 강결합이라 철회됐다 — 내려받기는 늘 전체다.
 
-import { addDays } from './date.js'
-import { EVENT_KIND } from './markdown.js'
+import { addDays } from './date.ts'
+import { EVENT_KIND } from './markdown.ts'
+import type { Rec } from './merge.ts'
 
-/** @typedef {import('./merge.js').Rec} Rec */
-/** @typedef {{date: string, score: number, reason: string}} Point */
-/** @typedef {{dim: string, points: Point[], segments: Point[][]}} Line */
-/** @typedef {{earliest: string | null, latest: string | null}} Bounds */
-/** @typedef {{top: number, right: number, bottom: number, left: number}} Pad */
+export type Point = { date: string; score: number; reason: string }
+export type Line = { dim: string; points: Point[]; segments: Point[][] }
+export type Bounds = { earliest: string | null; latest: string | null }
+export type Pad = { top: number; right: number; bottom: number; left: number }
 
 /** 세로 눈금의 위아래 끝. 스키마가 아니라 화면의 눈금이다 (`A1`이 5점으로 내려도 여기만 바뀐다). */
 export const MIN_SCORE = 1
@@ -42,14 +42,12 @@ const DAY_KEY = /^(?:energy|log):(\d{4}-\d{2}-\d{2}):(.+)$/
  * **점수가 아니라 기록을 센다.** 「전체」가 그래프와 내려받기에서 다른 뜻이 되면 안
  * 되는데, 내려받기는 점수 없이 로그만 쓴 날도 담기 때문이다.
  *
- * @param {Rec[]} records
- * @returns {Bounds}
+ * @param records
+ * @returns
  */
-export function recordBounds(records) {
-  /** @type {string | null} */
-  let earliest = null
-  /** @type {string | null} */
-  let latest = null
+export function recordBounds(records: Rec[]): Bounds {
+  let earliest: string | null = null
+  let latest: string | null = null
   for (const rec of records) {
     const m = DAY_KEY.exec(rec.key)
     if (!m) continue
@@ -66,12 +64,12 @@ export function recordBounds(records) {
  * 기록이 창보다 늦게 시작해도 왼쪽을 잘라내지 않는다: 「최근 4주」가 4주가 아니면
  * 가로 간격이 창마다 달라져 읽는 값이 흔들린다.
  *
- * @param {Bounds} bounds
- * @param {string} today 'YYYY-MM-DD'
- * @param {number | null} days null 이면 전체
- * @returns {string} 'YYYY-MM-DD'
+ * @param bounds
+ * @param today 'YYYY-MM-DD'
+ * @param days null 이면 전체
+ * @returns 'YYYY-MM-DD'
  */
-export function windowStart(bounds, today, days) {
+export function windowStart(bounds: Bounds, today: string, days: number | null): string {
   return days === null ? (bounds.earliest ?? today) : addDays(today, -(days - 1))
 }
 
@@ -82,12 +80,11 @@ export function windowStart(bounds, today, days) {
  * 내려받기」가 미래 날짜에 쓴 기록(날짜 이동이나 가져오기로 생긴다)을 조용히
  * 빠뜨린다 — 창이 곧 파일 범위라 그게 곧 유실로 읽힌다.
  *
- * @param {Bounds} bounds
- * @param {string} today
- * @param {number | null} days
- * @returns {string}
+ * @param bounds
+ * @param today
+ * @param days
  */
-export function windowEnd(bounds, today, days) {
+export function windowEnd(bounds: Bounds, today: string, days: number | null): string {
   if (days === null && bounds.latest !== null && bounds.latest > today) return bounds.latest
   return today
 }
@@ -95,15 +92,14 @@ export function windowEnd(bounds, today, days) {
 /**
  * 창에 들어갈 날짜 전부. 하루도 빠뜨리지 않는다.
  *
- * @param {Bounds} bounds
- * @param {string} today
- * @param {number | null} days
- * @returns {string[]} 오름차순. 항상 하루 이상이다
+ * @param bounds
+ * @param today
+ * @param days
+ * @returns 오름차순. 항상 하루 이상이다
  */
-export function windowDates(bounds, today, days) {
+export function windowDates(bounds: Bounds, today: string, days: number | null): string[] {
   const to = windowEnd(bounds, today, days)
-  /** @type {string[]} */
-  const dates = []
+  const dates: string[] = []
   for (let d = windowStart(bounds, today, days); d <= to; d = addDays(d, 1)) dates.push(d)
   return dates
 }
@@ -111,11 +107,10 @@ export function windowDates(bounds, today, days) {
 /**
  * 전체 창의 길이(일). 「4주 더」가 전체를 넘어서면 그냥 전체로 접는 데 쓴다.
  *
- * @param {Bounds} bounds
- * @param {string} today
- * @returns {number}
+ * @param bounds
+ * @param today
  */
-export function spanDays(bounds, today) {
+export function spanDays(bounds: Bounds, today: string): number {
   return windowDates(bounds, today, null).length
 }
 
@@ -127,11 +122,10 @@ export function spanDays(bounds, today) {
  * 부르면 사람이 다시 7로 나눠야 한다. 배수가 아닌 창은 그대로 일로 남는다 — 「4.3주」는
  * 아무도 못 읽는다.
  *
- * @param {number | null} days
- * @param {number} count 창의 날짜 수
- * @returns {string}
+ * @param days
+ * @param count 창의 날짜 수
  */
-export function windowLabel(days, count) {
+export function windowLabel(days: number | null, count: number): string {
   if (days === null) return `전체 ${count}일`
   return days % WEEK === 0 ? `최근 ${days / WEEK}주` : `최근 ${days}일`
 }
@@ -139,14 +133,17 @@ export function windowLabel(days, count) {
 /**
  * 범위 안에 기록이 있는 날짜. 내려받기가 이걸로 조립한다 (`D13`).
  *
- * @param {Rec[]} records
- * @param {string | null} from 포함. null 이면 하한 없음
- * @param {string | null} to 포함. null 이면 상한 없음
- * @returns {string[]} 오름차순
+ * @param records
+ * @param from 포함. null 이면 하한 없음
+ * @param to 포함. null 이면 상한 없음
+ * @returns 오름차순
  */
-export function datesInRange(records, from, to) {
-  /** @type {Record<string, true>} */
-  const seen = Object.create(null)
+export function datesInRange(
+  records: Rec[],
+  from: string | null,
+  to: string | null,
+): string[] {
+  const seen: Record<string, true> = Object.create(null)
   for (const rec of records) {
     const m = DAY_KEY.exec(rec.key)
     if (!m) continue
@@ -161,14 +158,16 @@ export function datesInRange(records, from, to) {
  * 하루의 세 차원. **선이 아니라 레코드에서 직접 읽는다** — 점수 없이 이유만 쓴 날도
  * 이유가 보여야 하고(`SC-11`), 창이 좁아져도 짚은 날의 값이 「없음」으로 뒤집히면 안 된다.
  *
- * @param {Rec[]} records
- * @param {readonly string[]} dims
- * @param {string} date
- * @returns {{dim: string, score: number | null, reason: string}[]}
+ * @param records
+ * @param dims
+ * @param date
  */
-export function dayEnergy(records, dims, date) {
-  /** @type {Map<string, Rec>} */
-  const found = new Map()
+export function dayEnergy(
+  records: Rec[],
+  dims: readonly string[],
+  date: string,
+): { dim: string; score: number | null; reason: string }[] {
+  const found = new Map<string, Rec>()
   for (const rec of records) {
     if (rec.kind !== 'energy') continue
     const m = DAY_KEY.exec(rec.key)
@@ -185,14 +184,16 @@ export function dayEnergy(records, dims, date) {
  * 창 안에서 이벤트가 있는 날짜 (`D24`). 점수가 없어 선도 안 선 날도 마커가 선다 —
  * 사건은 점수와 무관한 날짜의 속성이다. 종류별 구분은 없다 (태그 분류를 만들지 않는다).
  *
- * @param {Rec[]} records
- * @param {string[]} dates 오름차순
- * @returns {{date: string, text: string}[]} 오름차순. 빈 값은 없다
+ * @param records
+ * @param dates 오름차순
+ * @returns 오름차순. 빈 값은 없다
  */
-export function eventDates(records, dates) {
+export function eventDates(
+  records: Rec[],
+  dates: string[],
+): { date: string; text: string }[] {
   const wanted = new Set(dates)
-  /** @type {{date: string, text: string}[]} */
-  const out = []
+  const out: { date: string; text: string }[] = []
   for (const rec of records) {
     if (rec.kind !== 'log') continue
     const m = DAY_KEY.exec(rec.key)
@@ -209,14 +210,12 @@ export function eventDates(records, dates) {
 /**
  * 차원별 선. `segments`는 **연속으로 점수가 있는 구간**이고, 결측일에서 끊긴다 (`D19`).
  *
- * @param {Rec[]} records
- * @param {readonly string[]} dims
- * @param {string[]} dates 오름차순
- * @returns {Line[]}
+ * @param records
+ * @param dims
+ * @param dates 오름차순
  */
-export function lines(records, dims, dates) {
-  /** @type {Map<string, Map<string, Point>>} */
-  const byDim = new Map(dims.map((dim) => [dim, new Map()]))
+export function lines(records: Rec[], dims: readonly string[], dates: string[]): Line[] {
+  const byDim = new Map<string, Map<string, Point>>(dims.map((dim) => [dim, new Map()]))
   for (const rec of records) {
     if (rec.kind !== 'energy' || rec.data.score == null) continue
     const m = DAY_KEY.exec(rec.key)
@@ -228,13 +227,10 @@ export function lines(records, dims, dates) {
   }
 
   return dims.map((dim) => {
-    const slot = /** @type {Map<string, Point>} */ (byDim.get(dim))
-    /** @type {Point[]} */
-    const points = []
-    /** @type {Point[][]} */
-    const segments = []
-    /** @type {Point[] | null} */
-    let run = null
+    const slot = byDim.get(dim) as Map<string, Point>
+    const points: Point[] = []
+    const segments: Point[][] = []
+    let run: Point[] | null = null
     for (const date of dates) {
       const p = slot.get(date)
       if (!p) {
@@ -252,36 +248,39 @@ export function lines(records, dims, dates) {
   })
 }
 
-/** @param {number} n */
-function round(n) {
+/** @param n */
+function round(n: number): number {
   return Math.round(n * 100) / 100
 }
 
 /**
  * 선과 날짜를 SVG 좌표로 옮긴다.
  *
- * @param {string[]} dates
- * @param {Line[]} lineList
- * @param {{width: number, height: number, pad: Pad}} box
+ * @param dates
+ * @param lineList
+ * @param box
  */
-export function plot(dates, lineList, box) {
+export function plot(
+  dates: string[],
+  lineList: Line[],
+  box: { width: number; height: number; pad: Pad },
+) {
   const { pad } = box
   // 폭이 0인 첫 프레임(레이아웃 전)에도 좌표가 음수로 새지 않게 한다.
   const innerW = Math.max(0, box.width - pad.left - pad.right)
   const innerH = Math.max(0, box.height - pad.top - pad.bottom)
   const n = dates.length
 
-  /** 날짜 인덱스 → x. 점이 하나면 가운데 세운다 (0으로 나누지 않는다). @param {number} i */
-  const x = (i) => round(n <= 1 ? pad.left + innerW / 2 : pad.left + (i / (n - 1)) * innerW)
-  /** 점수 → y. 위가 높은 점수다. @param {number} score */
-  const y = (score) =>
+  /** 날짜 인덱스 → x. 점이 하나면 가운데 세운다 (0으로 나누지 않는다). */
+  const x = (i: number) =>
+    round(n <= 1 ? pad.left + innerW / 2 : pad.left + (i / (n - 1)) * innerW)
+  /** 점수 → y. 위가 높은 점수다. */
+  const y = (score: number) =>
     round(pad.top + (1 - (score - MIN_SCORE) / (MAX_SCORE - MIN_SCORE)) * innerH)
 
-  /** @type {Map<string, number>} */
-  const index = new Map(dates.map((d, i) => [d, i]))
-  /** @param {Point} p */
-  const at = (p) => {
-    const i = /** @type {number} */ (index.get(p.date))
+  const index = new Map<string, number>(dates.map((d, i) => [d, i]))
+  const at = (p: Point) => {
+    const i = index.get(p.date) as number
     return { ...p, x: x(i), y: y(p.score) }
   }
 
@@ -301,10 +300,10 @@ export function plot(dates, lineList, box) {
  * 양 끝 라벨은 안쪽으로 붙인다. 가운데 정렬하면 SVG 밖으로 나가 잘린다 —
  * 루트가 아닌 `<svg>`는 `overflow: hidden`이다.
  *
- * @param {number} i
- * @param {number} n
+ * @param i
+ * @param n
  */
-function anchorFor(i, n) {
+function anchorFor(i: number, n: number): string {
   if (i === 0) return 'start'
   if (i === n - 1) return 'end'
   return 'middle'
@@ -317,12 +316,11 @@ function anchorFor(i, n) {
  * 이미 있던 눈금이 제자리에 남는다. 앞에서부터 세면 창 길이가 7의 배수가 아닐 때
  * 오른쪽 끝에 이름 없는 여백이 남아 마지막 점이 언제인지 못 읽는다.
  *
- * @param {number} n
- * @returns {number[]} 오름차순
+ * @param n
+ * @returns 오름차순
  */
-function weekIndices(n) {
-  /** @type {number[]} */
-  const out = []
+function weekIndices(n: number): number[] {
+  const out: number[] = []
   for (let i = n - 1; i >= 0; i -= WEEK) out.push(i)
   return out.reverse()
 }
@@ -339,14 +337,15 @@ function weekIndices(n) {
  * (예: 2025-02-01~2026-07-26) 눈금이 통째로 사라져 양 끝 두 개로 붕괴했다. 예산 안에서
  * 균등하게 솎는 지금 방식은 그런 구멍이 없다.
  *
- * @param {string[]} dates
- * @param {(i: number) => number} x
- * @returns {{x: number, label: string, anchor: string}[]}
+ * @param dates
+ * @param x
  */
-function ticks(dates, x) {
+function ticks(
+  dates: string[],
+  x: (i: number) => number,
+): { x: number; label: string; anchor: string }[] {
   const n = dates.length
-  /** @param {number} i */
-  const short = (i) => `${Number(dates[i].slice(5, 7))}/${Number(dates[i].slice(8, 10))}`
+  const short = (i: number) => `${Number(dates[i].slice(5, 7))}/${Number(dates[i].slice(8, 10))}`
 
   // 눈금이 하나뿐이면 주 단위로 부를 이유가 없다 — 아래 양 끝 눈금이 더 많이 말해준다.
   const weeks = weekIndices(n)
@@ -386,14 +385,14 @@ function ticks(dates, x) {
  * 셋(1·6·10)이었는데 간격이 5와 4로 달라 7점과 8점이 어느 칸인지 눈으로 못 셌다.
  * 넷은 간격이 3으로 고르다.
  *
- * @param {(score: number) => number} y
+ * @param y
  */
-function gridlines(y) {
+function gridlines(y: (score: number) => number): { score: number; y: number }[] {
   const step = (MAX_SCORE - MIN_SCORE) / (GRID_COUNT - 1)
   // **점수가 유일해야 한다.** `Graph.svelte`가 눈금을 `score`로 키잉하는데, 축이 좁으면
   // (1~3 처럼) 반올림이 같은 값을 두 번 내고 `each_key_duplicate`로 앱이 통째로 죽는다.
   // 지금 축(1~10)에서는 안 겹치지만, 겹치는 순간의 대가가 화면 하나가 아니라 전부다.
-  const seen = new Set()
+  const seen = new Set<number>()
   for (let i = 0; i < GRID_COUNT; i++) seen.add(Math.round(MAX_SCORE - i * step))
   return [...seen].map((score) => ({ score, y: y(score) }))
 }

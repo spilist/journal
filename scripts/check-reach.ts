@@ -9,7 +9,7 @@
 // 그래서 재는 것은 퍼센트가 아니라 **도달 가능성**이다. 기준선은 아래 파일이고,
 // 늘면 실패, 줄면 "기준선을 줄이라"고 실패한다. 줄어드는 방향으로만 움직인다.
 //
-// 실행: `node scripts/check-reach.mjs` (게이트가 `npm test` 뒤에 부른다)
+// 실행: `node scripts/check-reach.ts` (게이트가 `npm test` 뒤에 부른다)
 
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -21,23 +21,24 @@ const BASELINE = 'scripts/reach-baseline.txt'
 /**
  * 프로덕션으로 셀 것인가. 설정 파일과 테스트·하네스는 뺀다.
  *
- * @param {string} file
- * @returns {boolean}
+ * @param file
  */
-export function isProduction(file) {
-  if (!/^(src|worker|scripts)\/.*\.(js|mjs|svelte)$/.test(file)) return false
+export function isProduction(file: string): boolean {
+  if (!/^(src|worker|scripts)\/.*\.(ts|svelte)$/.test(file)) return false
   if (file.includes('.test.') || file.includes('.harness.')) return false
-  return !/\.config\.js$/.test(file)
+  return !/\.config\.ts$/.test(file)
 }
 
 /**
  * 기준선과 대조한다. **늘면 실패, 줄었는데 안 조여도 실패** — 한 방향으로만 움직인다.
  *
- * @param {string[]} unreached 지금 도달 못 한 파일
- * @param {string[]} baseline 기준선
- * @returns {{grew: string[], shrank: string[]}}
+ * @param unreached 지금 도달 못 한 파일
+ * @param baseline 기준선
  */
-export function compare(unreached, baseline) {
+export function compare(
+  unreached: string[],
+  baseline: string[],
+): { grew: string[]; shrank: string[] } {
   return {
     grew: unreached.filter((f) => !baseline.includes(f)),
     shrank: baseline.filter((f) => !unreached.includes(f)),
@@ -65,7 +66,7 @@ function reachedNames() {
   )
   const names = new Set()
   for (const line of out.split('\n')) {
-    const m = /^#\s+([\w.-]+\.(?:js|mjs|svelte))\s*\|/.exec(line)
+    const m = /^#\s+([\w.-]+\.(?:ts|svelte))\s*\|/.exec(line)
     if (m) names.add(m[1])
   }
   return names
@@ -76,9 +77,9 @@ if (argv[1] && fileURLToPath(import.meta.url) === argv[1]) {
   const production = productionFiles()
   const reached = reachedNames()
 
-  // `state.svelte.js`는 하네스가 컴파일해 임시 파일로 돌리므로 이름이 안 맞는다.
+  // `state.svelte.ts`는 하네스가 컴파일해 임시 파일로 돌리므로 이름이 안 맞는다.
   // 하네스가 그 파일을 읽는다는 사실 자체를 근거로 삼는다 — 하네스가 사라지면 같이 깨진다.
-  const harness = readFileSync('src/lib/state.harness.js', 'utf8')
+  const harness = readFileSync('src/lib/state.harness.ts', 'utf8')
   for (const file of production) {
     const name = file.split('/').pop() ?? ''
     if (harness.includes(`'${name}'`)) reached.add(name)
@@ -99,7 +100,7 @@ if (argv[1] && fileURLToPath(import.meta.url) === argv[1]) {
     console.error(`테스트가 로드하지 않는 파일이 늘었다 — ${grew.length}개:`)
     for (const f of grew) console.error(`  ${f}`)
     console.error('\n테스트를 붙이거나, 정말 뺄 이유가 있으면')
-    console.error(`  node scripts/check-reach.mjs --write`)
+    console.error(`  node scripts/check-reach.ts --write`)
     console.error('로 기준선을 다시 쓰고 **왜 늘렸는지 커밋 메시지에 적을 것.**')
     exit(1)
   }
@@ -108,7 +109,7 @@ if (argv[1] && fileURLToPath(import.meta.url) === argv[1]) {
     console.error(`도달했는데 기준선에 남아 있다 — ${shrank.length}개:`)
     for (const f of shrank) console.error(`  ${f}`)
     console.error('\n래칫은 줄어드는 방향으로만 움직인다. 아래로 기준선을 조여라:')
-    console.error(`  node scripts/check-reach.mjs --write`)
+    console.error(`  node scripts/check-reach.ts --write`)
     exit(1)
   }
 

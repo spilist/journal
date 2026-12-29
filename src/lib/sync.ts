@@ -4,33 +4,34 @@
 // 응답이 JSON인지 확인하지 않으면 파싱이 이상하게 터지고 "네트워크 오류"로 오인된다.
 // 재로그인 상태를 별도로 돌려주는 이유다.
 
-/** @typedef {import('./merge.js').Rec} Rec */
+import type { Rec } from './merge.ts'
+
+export type PullResponse = { records: Rec[]; now: number; relogin?: true }
+export type PushVerdict = { key: string; applied: boolean; server?: Rec }
+export type PushResponse = { verdicts: PushVerdict[]; now: number; relogin?: true }
 
 /**
- * @param {Response} res
- * @returns {boolean}
+ * @param res
  */
-function isLoginRedirect(res) {
+function isLoginRedirect(res: Response): boolean {
   if (res.redirected) return true
   if (res.status === 401 || res.status === 403) return true
   return !(res.headers.get('content-type') ?? '').includes('application/json')
 }
 
 /**
- * @param {number} since epoch ms
- * @returns {Promise<{records: Rec[], now: number, relogin?: true}>}
+ * @param since epoch ms
  */
-export async function pull(since) {
+export async function pull(since: number): Promise<PullResponse> {
   const res = await fetch(`/api/pull?since=${since}`, { credentials: 'include' })
   if (isLoginRedirect(res)) return { records: [], now: since, relogin: true }
-  return res.json()
+  return (await res.json()) as PullResponse
 }
 
 /**
- * @param {Rec[]} records
- * @returns {Promise<{verdicts: {key: string, applied: boolean, server?: Rec}[], now: number, relogin?: true}>}
+ * @param records
  */
-export async function push(records) {
+export async function push(records: Rec[]): Promise<PushResponse> {
   const res = await fetch('/api/push', {
     method: 'POST',
     credentials: 'include',
@@ -41,5 +42,5 @@ export async function push(records) {
     }),
   })
   if (isLoginRedirect(res)) return { verdicts: [], now: Date.now(), relogin: true }
-  return res.json()
+  return (await res.json()) as PushResponse
 }

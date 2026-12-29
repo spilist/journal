@@ -4,10 +4,22 @@
 // **병합 규칙은 여기 없다** — `src/lib/merge.js`의 `pushVerdict` 하나를 클라이언트와
 // 공유한다. 규칙이 두 곳에 있으면 언젠가 갈라진다.
 
-import { pushVerdict } from '../src/lib/merge.js'
-import { verifyAccess } from './access.js'
+import { pushVerdict } from '../src/lib/merge.ts'
+import type { Rec } from '../src/lib/merge.ts'
+import { verifyAccess } from './access.ts'
+import type { AccessEnv } from './access.ts'
 
-/** @typedef {import('../src/lib/merge.js').Rec} Rec */
+type EnergyRow = {
+  date: string
+  dim: string
+  score: number | null
+  reason: string
+  scored_at: number | null
+  updated_at: number
+}
+type LogRow = { date: string; kind: string; text: string; updated_at: number }
+type PinnedRow = { text: string; updated_at: number }
+type RevisionRow = { day: string; text: string; created_at: number }
 
 /**
  * pull 커서가 서버 시각에서 물러서는 폭. push의 판정~커밋 창을 덮는다 (`F-9`).
@@ -15,14 +27,14 @@ import { verifyAccess } from './access.js'
  */
 const PULL_CURSOR_SLACK_MS = 10_000
 
-/** @param {string | null} value @returns {number} */
-export function parseSince(value) {
+/** @param value @returns */
+export function parseSince(value: string | null): number {
   const since = Number(value ?? 0)
   return Number.isFinite(since) && since >= 0 ? since : 0
 }
 
-/** @param {unknown} body @param {number} [status] */
-const json = (body, status = 200) =>
+/** @param body @param status */
+const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
@@ -30,32 +42,32 @@ const json = (body, status = 200) =>
 
 // ── 레코드 ↔ 테이블 ────────────────────────────────────────────────────────
 
-/** @param {any} row @returns {Rec} */
-const energyRec = (row) => ({
+/** @param row */
+const energyRec = (row: EnergyRow): Rec => ({
   key: `energy:${row.date}:${row.dim}`,
   kind: 'energy',
   data: { score: row.score, reason: row.reason, scoredAt: row.scored_at },
   updatedAt: row.updated_at,
 })
 
-/** @param {any} row @returns {Rec} */
-const logRec = (row) => ({
+/** @param row */
+const logRec = (row: LogRow): Rec => ({
   key: `log:${row.date}:${row.kind}`,
   kind: 'log',
   data: { text: row.text },
   updatedAt: row.updated_at,
 })
 
-/** @param {any} row @returns {Rec} */
-const pinnedRec = (row) => ({
+/** @param row */
+const pinnedRec = (row: PinnedRow): Rec => ({
   key: 'pinned',
   kind: 'pinned',
   data: { text: row.text },
   updatedAt: row.updated_at,
 })
 
-/** @param {any} row @returns {Rec} */
-const revisionRec = (row) => ({
+/** @param row */
+const revisionRec = (row: RevisionRow): Rec => ({
   key: `revision:${row.day}`,
   kind: 'revision',
   data: { text: row.text },
@@ -63,29 +75,34 @@ const revisionRec = (row) => ({
 })
 
 /**
- * @param {D1Database} db
- * @param {string} key
- * @returns {Promise<Rec | undefined>}
+ * @param db
+ * @param key
  */
-export async function readOne(db, key) {
+export async function readOne(db: D1Database, key: string): Promise<Rec | undefined> {
   const [kind, ...rest] = key.split(':')
   if (kind === 'energy') {
-    const row = await db
+    const row = (await db
       .prepare('SELECT * FROM energy WHERE date = ? AND dim = ?')
       .bind(rest[0], rest[1])
-      .first()
+      .first()) as EnergyRow | null
     return row ? energyRec(row) : undefined
   }
   if (kind === 'log') {
-    const row = await db.prepare('SELECT * FROM log WHERE date = ? AND kind = ?').bind(rest[0], rest[1]).first()
+    const row = (await db
+      .prepare('SELECT * FROM log WHERE date = ? AND kind = ?')
+      .bind(rest[0], rest[1])
+      .first()) as LogRow | null
     return row ? logRec(row) : undefined
   }
   if (kind === 'pinned') {
-    const row = await db.prepare('SELECT * FROM pinned WHERE id = 1').first()
+    const row = (await db.prepare('SELECT * FROM pinned WHERE id = 1').first()) as PinnedRow | null
     return row ? pinnedRec(row) : undefined
   }
   if (kind === 'revision') {
-    const row = await db.prepare('SELECT * FROM revision WHERE day = ?').bind(rest[0]).first()
+    const row = (await db
+      .prepare('SELECT * FROM revision WHERE day = ?')
+      .bind(rest[0])
+      .first()) as RevisionRow | null
     return row ? revisionRec(row) : undefined
   }
   return undefined
@@ -109,11 +126,11 @@ export async function readOne(db, key) {
 const LWW = 'WHERE excluded.updated_at > '
 
 /**
- * @param {D1Database} db
- * @param {Rec} rec
- * @param {number} now 서버 시각. `synced_at`에 박힌다 (`F-9`)
+ * @param db
+ * @param rec
+ * @param now 서버 시각. `synced_at`에 박힌다 (`F-9`)
  */
-export function writeStatement(db, rec, now) {
+export function writeStatement(db: D1Database, rec: Rec, now: number): D1PreparedStatement | null {
   const [kind, ...rest] = rec.key.split(':')
   if (kind === 'energy') {
     return db
@@ -169,10 +186,10 @@ export function writeStatement(db, rec, now) {
 // ── 엔드포인트 ─────────────────────────────────────────────────────────────
 
 /**
- * @param {D1Database} db
- * @param {number} since
+ * @param db
+ * @param since
  */
-export async function pullSince(db, since) {
+export async function pullSince(db: D1Database, since: number): Promise<Rec[]> {
   // **커서는 `synced_at`(서버가 쓴 시각)으로만 긁는다** (`F-9`). `updated_at`은
   // 클라이언트가 글자를 고친 시각이라, 오프라인에서 어제 쓰고 오늘 올린 행은
   // 이미 커서보다 뒤에 있어 **다른 기기에 영영 안 간다.**
@@ -183,22 +200,23 @@ export async function pullSince(db, since) {
     db.prepare('SELECT * FROM revision WHERE synced_at > ?').bind(since),
   ])
   return [
-    ...energy.results.map(energyRec),
-    ...log.results.map(logRec),
-    ...pinned.results.map(pinnedRec),
-    ...revision.results.map(revisionRec),
+    ...(energy.results as EnergyRow[]).map(energyRec),
+    ...(log.results as LogRow[]).map(logRec),
+    ...(pinned.results as PinnedRow[]).map(pinnedRec),
+    ...(revision.results as RevisionRow[]).map(revisionRec),
   ]
 }
 
 /**
- * @param {D1Database} db
- * @param {Rec[]} incoming
+ * @param db
+ * @param incoming
  */
-export async function applyPush(db, incoming) {
-  /** @type {{key: string, applied: boolean, server?: Rec}[]} */
-  const verdicts = []
-  /** @type {{rec: Rec, server: Rec | undefined}[]} */
-  const winners = []
+export async function applyPush(
+  db: D1Database,
+  incoming: Rec[],
+): Promise<{ key: string; applied: boolean; server?: Rec }[]> {
+  const verdicts: { key: string; applied: boolean; server?: Rec }[] = []
+  const winners: { rec: Rec; server: Rec | undefined }[] = []
 
   for (const rec of incoming) {
     const server = await readOne(db, rec.key)
@@ -210,8 +228,7 @@ export async function applyPush(db, incoming) {
   // `readOne` 루프가 도는 동안(레코드가 많으면 초 단위다) 다른 기기가 pull을 돌려
   // 커서를 그 시각 너머로 옮길 수 있다 — 그러면 여기서 쓴 행은 영영 안 잡힌다.
   const now = Date.now()
-  /** @type {{rec: Rec, server: Rec | undefined, stmt: D1PreparedStatement}[]} */
-  const writable = []
+  const writable: { rec: Rec; server: Rec | undefined; stmt: D1PreparedStatement }[] = []
   for (const { rec, server } of winners) {
     // **안 쓰고 `applied`를 주지 않는다.** 클라이언트는 그걸 보고 `syncedAt`을 붙여
     // 영원히 비-더티로 만든다 — 서버엔 행이 없는데 로컬은 올렸다고 믿게 된다.
@@ -246,10 +263,10 @@ export async function applyPush(db, incoming) {
 
 export default {
   /**
-   * @param {Request} request
-   * @param {{DB: D1Database} & import('./access.js').AccessEnv} env
+   * @param request
+   * @param env
    */
-  async fetch(request, env) {
+  async fetch(request: Request, env: { DB: D1Database } & AccessEnv): Promise<Response> {
     const url = new URL(request.url)
     if (!url.pathname.startsWith('/api/')) return new Response('not found', { status: 404 })
 
@@ -283,7 +300,7 @@ export default {
       }
 
       if (url.pathname === '/api/push' && request.method === 'POST') {
-        const body = /** @type {{records?: Rec[]}} */ (await request.json())
+        const body = (await request.json()) as { records?: Rec[] }
         const records = Array.isArray(body.records) ? body.records : []
         return json({ verdicts: await applyPush(env.DB, records), now: Date.now() })
       }

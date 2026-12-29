@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
   // 화면 하나. 날짜 이동 · 고정 블록 · 에너지 · 어제 · 오늘.
   // 그래프는 에너지 블록 안에 접혀 있다 (`P-7`).
 
@@ -7,9 +7,9 @@
   import ImportPanel from './lib/ImportPanel.svelte'
   import LogBlock from './lib/LogBlock.svelte'
   import Pinned from './lib/Pinned.svelte'
-  import { addDays, dayLabel, isCalendarDate, kstDate, kstTime, kstTimestamp } from './lib/date.js'
-  import { DIMS, LOG_KINDS } from './lib/markdown.js'
-  import { Journal } from './lib/state.svelte.js'
+  import { addDays, dayLabel, isCalendarDate, kstDate, kstTime, kstTimestamp } from './lib/date.ts'
+  import { DIMS, LOG_KINDS } from './lib/markdown.ts'
+  import { Journal } from './lib/state.svelte.ts'
 
   const journal = new Journal()
 
@@ -25,8 +25,8 @@
   let showImport = $state(false)
   let toast = $state('')
 
-  /** @param {string} date @param {'push' | 'replace'} mode */
-  function updateDateUrl(date, mode = 'push') {
+  /** @param date @param mode */
+  function updateDateUrl(date: string, mode: 'push' | 'replace' = 'push'): void {
     const url = new URL(location.href)
     if (mode === 'push' && url.searchParams.get(DATE_PARAM) === date) return
     url.searchParams.set(DATE_PARAM, date)
@@ -34,25 +34,25 @@
     else history.pushState(null, '', url)
   }
 
-  /** @param {string} date */
-  function goTo(date) {
+  /** @param date */
+  function goTo(date: string): void {
     const before = journal.date
     journal.goTo(date)
     if (journal.date !== before) updateDateUrl(journal.date)
   }
 
-  /** @param {number} days */
-  function shiftDate(days) {
+  /** @param days */
+  function shiftDate(days: number): void {
     goTo(addDays(journal.date, days))
   }
 
-  function goToday() {
+  function goToday(): void {
     const before = journal.date
     journal.goToday()
     if (journal.date !== before) updateDateUrl(journal.date)
   }
 
-  function restoreDateFromUrl() {
+  function restoreDateFromUrl(): void {
     const url = new URL(location.href)
     const value = url.searchParams.get(DATE_PARAM)
     const date = value && isCalendarDate(value) ? value : journal.today
@@ -137,10 +137,10 @@
   })
 
   /**
-   * @param {string} text
-   * @param {string} done
+   * @param text
+   * @param done
    */
-  async function copy(text, done) {
+  async function copy(text: string, done: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(text)
       say(done)
@@ -149,8 +149,8 @@
     }
   }
 
-  /** @param {string} message */
-  function say(message) {
+  /** @param message */
+  function say(message: string): void {
     toast = message
     setTimeout(() => (toast = message === toast ? '' : toast), 2400)
   }
@@ -158,7 +158,7 @@
   // **내려받기는 늘 전량이다.** S2에서 그래프 창을 범위로 쓰는 결합을 넣었다가
   // 되돌렸다 (사용자 판정 2026-07-26) — 화면 다른 곳의 상태가 이 버튼의 결과를
   // 바꾸는 게 강결합이었다.
-  function download() {
+  function download(): void {
     const blob = new Blob([journal.exportAll()], { type: 'text/markdown' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -182,7 +182,7 @@
     )
   }
 
-  function copyMonth() {
+  function copyMonth(): void {
     copy(journal.exportMonth(), `${Number(journal.date.slice(5, 7))}월치를 복사했습니다`)
   }
 </script>
@@ -291,7 +291,8 @@
         placeholder="산책 · 배포 · 아픔 · 여행"
         autocomplete="off"
         value={ev.data.text}
-        oninput={(/** @type {Event & {currentTarget: HTMLInputElement}} */ e) => journal.setEvent(e.currentTarget.value)}
+        oninput={(e: Event & { currentTarget: HTMLInputElement }) =>
+          journal.setEvent(e.currentTarget.value)}
         onblur={() => journal.flush()}
       />
       <Conflicts {journal} target={ev.key} />

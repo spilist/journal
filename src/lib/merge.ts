@@ -9,31 +9,34 @@
 // 건너뛰고, 사람이 push를 눌렀을 때만 사본이 생긴다. 자동 동작이 사용자 글자를 옆으로
 // 밀면 놀란다.
 
-/**
- * @typedef {object} Rec
- * @property {string} key
- * @property {string} kind 'energy' | 'log' | 'pinned' | 'revision'
- * @property {Record<string, any>} data
- * @property {number} updatedAt epoch ms
- * @property {number} [syncedAt] 로컬 전용. 서버로 가지 않는다
- */
+export type RecData = {
+  text?: string
+  score?: number | null
+  reason?: string
+  scoredAt?: number | null
+  [key: string]: unknown
+}
 
-/**
- * @param {string} kind
- * @param {...string} parts
- * @returns {string}
- */
-export function recordKey(kind, ...parts) {
+export type Rec = {
+  key: string
+  kind: string
+  data: RecData
+  /** epoch ms */
+  updatedAt: number
+  /** 로컬 전용. 서버로 가지 않는다 */
+  syncedAt?: number
+}
+
+export type ConflictCopy = { target: string; text: string; at: number }
+
+export function recordKey(kind: string, ...parts: string[]): string {
   return [kind, ...parts].join(':')
 }
 
 /**
  * 미동기화 배지가 세는 값 (`D17`). push를 안 누르는 게 유일하게 남은 유실 경로다.
- *
- * @param {Rec} rec
- * @returns {boolean}
  */
-export function isDirty(rec) {
+export function isDirty(rec: Rec): boolean {
   return rec.updatedAt > (rec.syncedAt ?? 0)
 }
 
@@ -41,21 +44,16 @@ export function isDirty(rec) {
  * 보존할 내용이 있는가. **빈 레코드는 글자가 아니다** — 불변식 3이 지키는 건 사용자가
  * 쓴 글자이지 아무것도 없는 자리가 아니다. 충돌 사본과 로컬 정리가 같은 기준을 쓴다.
  *
- * @param {{kind: string, data: Record<string, any>}} rec
- * @returns {boolean}
+ * @param rec
  */
-export function hasContent(rec) {
+export function hasContent(rec: Pick<Rec, 'kind' | 'data'>): boolean {
   if (rec.kind === 'energy') {
     return (rec.data.score ?? null) !== null || Boolean(rec.data.reason)
   }
   return Boolean(rec.data.text)
 }
 
-/**
- * @param {Rec[]} records
- * @returns {number}
- */
-export function countDirty(records) {
+export function countDirty(records: Rec[]): number {
   return records.filter(isDirty).length
 }
 
@@ -63,11 +61,14 @@ export function countDirty(records) {
  * pull은 자동이므로 **로컬을 파괴하지 않는다.** 더티면 건너뛰고, 다음 push에서
  * 사람이 결과를 본다.
  *
- * @param {Rec | undefined} local
- * @param {Rec} remote
- * @returns {{accept: boolean, reason: 'new' | 'newer' | 'local-dirty' | 'stale'}}
+ * @param local
+ * @param remote
+ * @returns
  */
-export function pullDecision(local, remote) {
+export function pullDecision(
+  local: Rec | undefined,
+  remote: Rec,
+): { accept: boolean; reason: 'new' | 'newer' | 'local-dirty' | 'stale' } {
   if (!local) return { accept: true, reason: 'new' }
   if (isDirty(local)) return { accept: false, reason: 'local-dirty' }
   if (remote.updatedAt > local.updatedAt) return { accept: true, reason: 'newer' }
@@ -85,11 +86,10 @@ export function pullDecision(local, remote) {
  * `revision`은 세지 않는다. 자동 밀봉본이라 사용자가 고친 적이 없고, 「올리기」를 눌러도
  * 사본조차 남지 않아(먼저 쓴 쪽이 남는다) **확인할 결과가 없는 배너**가 된다.
  *
- * @param {Rec | undefined} local
- * @param {Rec} remote
- * @returns {boolean}
+ * @param local
+ * @param remote
  */
-export function isDiverged(local, remote) {
+export function isDiverged(local: Rec | undefined, remote: Rec): boolean {
   if (!local) return false
   if (remote.kind === 'revision') return false
   return remote.updatedAt > (local.syncedAt ?? 0)
@@ -110,11 +110,10 @@ export function isDiverged(local, remote) {
  *
  * `revision`은 세지 않는다 — 자동 밀봉본이고 먼저 쓴 쪽이 남는 게 `D11`이다.
  *
- * @param {Rec} outbound 올리는 쪽
- * @param {Rec | undefined} server 서버에 있던 값
- * @returns {boolean}
+ * @param outbound 올리는 쪽
+ * @param server 서버에 있던 값
  */
-export function overwritesUnseen(outbound, server) {
+export function overwritesUnseen(outbound: Rec, server: Rec | undefined): boolean {
   if (!server) return false
   if (outbound.kind === 'revision' || server.kind === 'revision') return false
   return server.updatedAt > (outbound.syncedAt ?? 0)
@@ -127,13 +126,13 @@ export function overwritesUnseen(outbound, server) {
  * 있으면 만들지 않는다. 사본에 담는 건 **덮인 서버 값**이고, 라이브는 이긴 내 값
  * 그대로다(그건 호출자가 이미 쓴다).
  *
- * @param {Rec} outbound 이긴 쪽 — 내가 올린 값
- * @param {Rec | undefined} server 덮인 쪽
- * @returns {{target: string, text: string, at: number} | null}
+ * @param outbound 이긴 쪽 — 내가 올린 값
+ * @param server 덮인 쪽
+ * @returns
  */
-export function preserveOverwritten(outbound, server) {
+export function preserveOverwritten(outbound: Rec, server: Rec | undefined): ConflictCopy | null {
   if (!overwritesUnseen(outbound, server)) return null
-  const kept = /** @type {Rec} */ (server)
+  const kept = server as Rec
   const text = describe(kept)
   if (text === describe(outbound) || !hasContent(kept)) return null
   return { target: kept.key, text, at: kept.updatedAt }
@@ -156,12 +155,11 @@ export function preserveOverwritten(outbound, server) {
  * **메아리는 붙잡지 않는다** (`isDiverged`·`pullNow` 참조). 붙잡으면 "올리기 → 계속
  * 편집"만으로 커서가 영영 안 나아가고 매 pull이 같은 구간을 통째로 다시 받는다.
  *
- * @param {number} since 이번 pull에 쓴 커서
- * @param {number} now 서버가 준 시각
- * @param {Rec[]} held 못 받아서 다시 받아야 하는 원격 레코드
- * @returns {number}
+ * @param since 이번 pull에 쓴 커서
+ * @param now 서버가 준 시각
+ * @param held 못 받아서 다시 받아야 하는 원격 레코드
  */
-export function nextPullCursor(since, now, held) {
+export function nextPullCursor(since: number, now: number, held: Rec[]): number {
   return held.length ? since : now
 }
 
@@ -169,11 +167,10 @@ export function nextPullCursor(since, now, held) {
  * 서버 쪽 판정. `revision`은 추가 전용이라 먼저 쓴 쪽이 남는다 — 개정 스냅샷은
  * 사용자가 그 순간 작성한 문장이 아니라 자동 밀봉본이므로 사본을 만들지 않는다.
  *
- * @param {Rec | undefined} server
- * @param {Rec} incoming
- * @returns {{applied: boolean}}
+ * @param server
+ * @param incoming
  */
-export function pushVerdict(server, incoming) {
+export function pushVerdict(server: Rec | undefined, incoming: Rec): { applied: boolean } {
   if (!server) return { applied: true }
   if (incoming.kind === 'revision') return { applied: false }
   return { applied: incoming.updatedAt > server.updatedAt }
@@ -183,11 +180,13 @@ export function pushVerdict(server, incoming) {
  * push가 거절됐을 때 클라이언트가 할 일 (`D12`): 서버 값을 라이브로 채택하고,
  * **자기 텍스트를 사본으로 남긴다.**
  *
- * @param {Rec} local 진 쪽
- * @param {Rec} server 이긴 쪽
- * @returns {{live: Rec, conflict: {target: string, text: string, at: number} | null}}
+ * @param local 진 쪽
+ * @param server 이긴 쪽
  */
-export function resolveRejected(local, server) {
+export function resolveRejected(
+  local: Rec,
+  server: Rec,
+): { live: Rec; conflict: ConflictCopy | null } {
   const live = { ...server, syncedAt: server.updatedAt }
   const text = describe(local)
   const same = text === describe(server)
@@ -201,10 +200,9 @@ export function resolveRejected(local, server) {
 /**
  * 충돌 사본에 보일 사람이 읽는 형태.
  *
- * @param {Rec} rec
- * @returns {string}
+ * @param rec
  */
-export function describe(rec) {
+export function describe(rec: Rec): string {
   if (rec.kind === 'energy') {
     const score = rec.data.score
     return `${score === null || score === undefined ? '—' : score}. ${rec.data.reason ?? ''}`
@@ -216,12 +214,12 @@ export function describe(rec) {
  * 자동저장이 `updatedAt`을 매번 갱신하면 **가짜 더티가 쌓이고, 내용이 같은데도 LWW에서
  * 이겨 다른 기기의 진짜 편집을 밀어낸다.** 그래서 내용 비교가 먼저다.
  *
- * @param {Rec} prev
- * @param {string} text
- * @param {number} now
- * @returns {Rec} 내용이 같으면 `prev` 그대로
+ * @param prev
+ * @param text
+ * @param now
+ * @returns 내용이 같으면 `prev` 그대로
  */
-export function nextText(prev, text, now) {
+export function nextText(prev: Rec, text: string, now: number): Rec {
   if (prev.data.text === text) return prev
   return { ...prev, data: { ...prev.data, text }, updatedAt: Math.max(now, prev.updatedAt + 1) }
 }
@@ -230,12 +228,15 @@ export function nextText(prev, text, now) {
  * `scoredAt`은 **점수 값이 바뀔 때만** 갱신한다 (`D15`). 사용자가 본문에 직접 썼듯이
  * 기록 시점이 점수 해석에 영향을 주므로, 이유 오타를 고쳤다고 갱신하면 그 값이 사라진다.
  *
- * @param {Rec} prev
- * @param {{score?: number | null, reason?: string}} patch
- * @param {number} now
- * @returns {Rec}
+ * @param prev
+ * @param patch
+ * @param now
  */
-export function nextEnergy(prev, patch, now) {
+export function nextEnergy(
+  prev: Rec,
+  patch: { score?: number | null; reason?: string },
+  now: number,
+): Rec {
   const score = patch.score === undefined ? prev.data.score : patch.score
   const reason = patch.reason === undefined ? prev.data.reason : patch.reason
   if (score === prev.data.score && reason === prev.data.reason) return prev
@@ -247,11 +248,10 @@ export function nextEnergy(prev, patch, now) {
  * Move a score from keyboard input. Keep out-of-range input at the current value —
  * passing the maximum (10) back to `toggleScore` would otherwise clear it.
  *
- * @param {number | null} current
- * @param {number} delta
- * @returns {number | null}
+ * @param current
+ * @param delta
  */
-export function moveScore(current, delta) {
+export function moveScore(current: number | null, delta: number): number | null {
   if (current === null) return delta > 0 ? 1 : null
   return Math.min(10, Math.max(1, current + delta))
 }
@@ -260,10 +260,9 @@ export function moveScore(current, delta) {
  * 개정 스냅샷은 하루에 1개다 (`D11`) — 키가 날짜라 제약이 스키마에 들어 있다.
  * 그날 처음 손대는 시점에 **직전 내용을** 밀봉한다.
  *
- * @param {string | null} lastRevisionDay 'YYYY-MM-DD' | null
- * @param {string} today 'YYYY-MM-DD' (KST)
- * @returns {boolean}
+ * @param lastRevisionDay 'YYYY-MM-DD' | null
+ * @param today 'YYYY-MM-DD' (KST)
  */
-export function needsSnapshot(lastRevisionDay, today) {
+export function needsSnapshot(lastRevisionDay: string | null, today: string): boolean {
   return lastRevisionDay !== today
 }

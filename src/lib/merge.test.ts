@@ -18,11 +18,11 @@ import {
   overwritesUnseen,
   preserveOverwritten,
   resolveRejected,
-} from './merge.js'
+} from './merge.ts'
 
 /**
- * @param {Partial<import('./merge.js').Rec>} [over]
- * @returns {import('./merge.js').Rec}
+ * @param {Partial<import('./merge.ts').Rec>} [over]
+ * @returns {import('./merge.ts').Rec}
  */
 const log = (over = {}) => ({
   key: 'log:2026-03-01:오늘',
@@ -148,8 +148,8 @@ test('연속 입력이 같은 밀리초여도 updatedAt은 앞으로 간다', ()
 })
 
 /**
- * @param {Partial<import('./merge.js').Rec>} [over]
- * @returns {import('./merge.js').Rec}
+ * @param {Partial<import('./merge.ts').Rec>} [over]
+ * @returns {import('./merge.ts').Rec}
  */
 const energy = (over = {}) => ({
   key: 'energy:2026-03-01:인지',

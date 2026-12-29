@@ -9,16 +9,16 @@
   },
   "scripts": {
     "dev": "vite --host",
-    "build": "vite build && node scripts/gen-sw.mjs",
+    "build": "vite build && node scripts/gen-sw.ts",
     "preview": "vite preview --host",
     "test": "node --test",
     "gate": "npm test && npm run reach && npm run lint && npm run check && npm run build",
     "check": "svelte-check --tsconfig ./tsconfig.json --tsgo && npm run check:worker",
-    "lint": "eslint . && node scripts/check-docs.mjs",
+    "lint": "eslint . && node scripts/check-docs.ts",
     "deploy": "npm run build && wrangler deploy",
     "db:schema": "wrangler d1 execute journal-db --remote --file=worker/schema.sql",
     "check:worker": "tsc -p worker/tsconfig.json",
-    "reach": "node scripts/check-reach.mjs"
+    "reach": "node scripts/check-reach.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260724.1",

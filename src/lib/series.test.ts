@@ -15,19 +15,20 @@ import {
   windowEnd,
   windowLabel,
   windowStart,
-} from './series.js'
+} from './series.ts'
+import type { Bounds } from './series.ts'
 
 const DIMS = ['인지', '정서', '육체']
 
 /**
  * 본문은 **지어낸 문장**이다 (AGENTS.md `사용자 데이터를 다룰 때`).
  *
- * @param {string} date
- * @param {string} dim
- * @param {number | null} score
- * @param {string} [reason]
+ * @param date
+ * @param dim
+ * @param score
+ * @param reason
  */
-function energy(date, dim, score, reason = '') {
+function energy(date: string, dim: string, score: number | null, reason = '') {
   return {
     key: `energy:${date}:${dim}`,
     kind: 'energy',
@@ -38,10 +39,10 @@ function energy(date, dim, score, reason = '') {
 }
 
 /**
- * @param {string} date
- * @param {string} [kind]
+ * @param date
+ * @param kind
  */
-function log(date, kind = '오늘') {
+function log(date: string, kind = '오늘') {
   return {
     key: `log:${date}:${kind}`,
     kind: 'log',
@@ -51,8 +52,8 @@ function log(date, kind = '오늘') {
   }
 }
 
-/** @param {{earliest: string | null, latest: string | null}} b */
-const bounds = (b) => b
+/** @param b */
+const bounds = (b: Bounds): Bounds => b
 const NONE = bounds({ earliest: null, latest: null })
 
 test('창은 오늘에 붙어 있고 캘린더가 연속이다 (D14)', () => {
@@ -380,10 +381,10 @@ test('양 끝 눈금은 안쪽으로 붙인다 — 가운데 정렬하면 잘린
 /**
  * 본문은 **지어낸 문장**이다 (AGENTS.md `사용자 데이터를 다룰 때`).
  *
- * @param {string} date
- * @param {string} [text]
+ * @param date
+ * @param text
  */
-function event(date, text = '지어낸 사건 한 줄') {
+function event(date: string, text = '지어낸 사건 한 줄') {
   return {
     key: `log:${date}:이벤트`,
     kind: 'log',

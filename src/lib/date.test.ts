@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { addDays, dayLabel, fromH1, isCalendarDate, kstDate, kstTime, kstTimestamp, toH1 } from './date.js'
+import { addDays, dayLabel, fromH1, isCalendarDate, kstDate, kstTime, kstTimestamp, toH1 } from './date.ts'
 
 test('KST 새벽 3시는 그날 날짜다 (AC-5)', () => {
   // 2026-03-01 18:00 UTC = 2026-03-02 03:00 KST.

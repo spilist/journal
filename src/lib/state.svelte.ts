@@ -1,8 +1,9 @@
 // 화면이 쓰는 상태와 동작. 순수 규칙은 `merge.js`·`markdown.js`에 있고 여기는
 // 그것들을 IndexedDB와 화면에 잇는다.
 
-import { addDays, isCalendarDate, kstDate } from './date.js'
-import { DIMS, EVENT_KIND, LOG_KINDS, assemble, assembleDay, parse } from './markdown.js'
+import { addDays, isCalendarDate, kstDate } from './date.ts'
+import { DIMS, EVENT_KIND, LOG_KINDS, assemble, assembleDay, parse } from './markdown.ts'
+import type { DayEntry } from './markdown.ts'
 import {
   countDirty,
   describe,
@@ -17,12 +18,16 @@ import {
   recordKey,
   preserveOverwritten,
   resolveRejected,
-} from './merge.js'
-import { datesInRange } from './series.js'
-import * as db from './store.js'
-import { pull, push } from './sync.js'
+} from './merge.ts'
+import { datesInRange } from './series.ts'
+import * as db from './store.ts'
+import type { Conflict } from './store.ts'
+import { pull, push } from './sync.ts'
+import type { PullResponse, PushResponse } from './sync.ts'
+import type { Rec, RecData } from './merge.ts'
 
-/** @typedef {import('./merge.js').Rec} Rec */
+type SyncState = 'idle' | 'syncing' | 'offline' | 'relogin' | 'error'
+type TextSession = { baseline: Rec; revisionKey?: string; revisionUpdatedAt?: number }
 
 /** 저장 디바운스. 타이핑이 이만큼 멈추면 로컬에 쓴다 (`D6`). */
 const SAVE_DELAY_MS = 1000
@@ -53,12 +58,11 @@ const PUSH_CHUNK = 200
 const AUTO_PULL_MIN_MS = 30_000
 
 /**
- * @param {string} key
- * @param {string} kind
- * @param {Record<string, any>} data
- * @returns {Rec}
+ * @param key
+ * @param kind
+ * @param data
  */
-function blank(key, kind, data) {
+function blank(key: string, kind: string, data: RecData): Rec {
   // updatedAt 0 = 한 번도 손대지 않음. 더티가 아니므로 push 대상도 아니다.
   return { key, kind, data, updatedAt: 0, syncedAt: 0 }
 }
@@ -66,12 +70,15 @@ function blank(key, kind, data) {
 /**
  * 가져오기 판정용 내용 비교. 점수와 이유는 한 레코드를 공유하므로 둘 다 봐야 한다.
  *
- * @param {string} kind
- * @param {Record<string, any>} a
- * @param {Record<string, any>} b
- * @returns {boolean}
+ * @param kind
+ * @param a
+ * @param b
  */
-function sameImportData(kind, a, b) {
+function sameImportData(
+  kind: string,
+  a: RecData,
+  b: RecData,
+): boolean {
   return kind === 'energy' ? a.score === b.score && a.reason === b.reason : a.text === b.text
 }
 
@@ -84,12 +91,15 @@ function sameImportData(kind, a, b) {
  * 키를 채우기도 한다. 미리보기 시점의 판정을 저장 때 그대로 쓰면 그 글자가 파일
  * 내용으로 대체되는데, **여기엔 충돌 사본도 되돌리기도 없다** (불변식 3).
  *
- * @param {Rec | undefined} existing
- * @param {string} kind
- * @param {Record<string, any>} data
- * @returns {boolean}
+ * @param existing
+ * @param kind
+ * @param data
  */
-function importCollides(existing, kind, data) {
+function importCollides(
+  existing: Rec | undefined,
+  kind: string,
+  data: RecData,
+): boolean {
   if (!existing || !hasContent(existing)) return false
   return !sameImportData(kind, existing.data, data)
 }
@@ -101,14 +111,12 @@ export class Journal {
   /** 보고 있는 날짜. 기본은 오늘 (`D16`). */
   date = $state(kstDate())
 
-  /** @type {Record<string, Rec>} 키 → 레코드 */
-  records = $state({})
+  /** 키 → 레코드 */
+  records = $state<Record<string, Rec>>({})
 
-  /** @type {import('./store.js').Conflict[]} */
-  conflicts = $state([])
+  conflicts = $state<Conflict[]>([])
 
-  /** @type {'idle' | 'syncing' | 'offline' | 'relogin' | 'error'} */
-  syncState = $state('idle')
+  syncState = $state<SyncState>('idle')
 
   /**
    * 로컬 저장/로드가 실패했을 때의 메시지. **비어 있지 않으면 화면 맨 위에 계속 뜬다** —
@@ -116,7 +124,6 @@ export class Journal {
    */
   storageError = $state('')
 
-  /** @type {string} */
   syncMessage = $state('')
 
   /**
@@ -141,11 +148,10 @@ export class Journal {
 
   loaded = $state(false)
 
-  /** @type {Record<string, ReturnType<typeof setTimeout>>} 반응형 상태가 아니다 */
-  #timers = Object.create(null)
+  /** 반응형 상태가 아니다 */
+  #timers: Record<string, ReturnType<typeof setTimeout>> = Object.create(null)
 
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  #messageTimer
+  #messageTimer: ReturnType<typeof setTimeout> | undefined
 
   /**
    * pull이 도는 중인가. **겹쳐 돌면 두 응답이 `lastPulledAt`을 서로 밀어** 그 사이
@@ -161,9 +167,9 @@ export class Journal {
    * **오류(`relogin`·`storageError`)는 여기로 오지 않는다.** 그건 사람이 조치할
    * 때까지 남아야 한다.
    *
-   * @param {string} message
+   * @param message
    */
-  #say(message) {
+  #say(message: string): void {
     this.syncMessage = message
     clearTimeout(this.#messageTimer)
     if (!message) return
@@ -173,8 +179,8 @@ export class Journal {
     // Node에서는 이 타이머가 프로세스를 4초 붙잡아 테스트가 그만큼 느려진다.
     // 브라우저의 타이머 핸들에는 `unref`가 없으므로 `?.()`가 그냥 지나간다.
     // **`(`로 시작하는 줄을 쓰지 않는다** — 세미콜론이 없는 코드라 앞 줄의 호출이 된다.
-    const handle = /** @type {{unref?: () => void}} */ (this.#messageTimer)
-    handle.unref?.()
+    const handle = this.#messageTimer as { unref?: () => void } | undefined
+    handle?.unref?.()
   }
 
   /**
@@ -185,8 +191,7 @@ export class Journal {
   #loadFailed = false
 
   /** 현재 초기 로드. 복귀 pull이 로드보다 먼저 실행되지 않게 한다. */
-  /** @type {Promise<boolean> | null} */
-  #loading = null
+  #loading: Promise<boolean> | null = null
 
   /** lifecycle pull 직렬화 꼬리. `online`과 `visibilitychange`가 겹쳐도 한 줄로 선다. */
   #lifecyclePull = Promise.resolve()
@@ -194,9 +199,9 @@ export class Journal {
   /**
    * 로컬을 읽고, 실패 여부를 호출자에게 돌려준다. 같은 시점의 중복 로드는 합친다.
    *
-   * @returns {Promise<boolean>} 로컬 정본을 읽었는가
+   * @returns 로컬 정본을 읽었는가
    */
-  async load() {
+  async load(): Promise<boolean> {
     if (this.#loading) return this.#loading
     const loading = (async () => {
       try {
@@ -223,11 +228,10 @@ export class Journal {
     const [records, conflicts, lastSyncAt] = await Promise.all([
       db.allRecords(),
       db.allConflicts(),
-      db.getMeta('lastSyncAt'),
+      db.getMeta<number>('lastSyncAt'),
     ])
     this.lastSyncAt = lastSyncAt ?? 0
-    /** @type {Record<string, Rec>} */
-    const map = {}
+    const map: Record<string, Rec> = {}
     for (const rec of records) map[rec.key] = rec
     // Keep edits made before load completed. Replacing the map wholesale would lose
     // cold-start input. Debounced input is not in records yet, so the read methods overlay it.
@@ -254,12 +258,11 @@ export class Journal {
    * 디바운스 중인 입력이 있는 키는 건드리지 않는다. 아직 커밋 안 된 글자를 디스크
    * 판본으로 밀면 화면에서 글자가 사라진다 — `pullNow`의 `#hasPendingEdit`과 같은 이유다.
    *
-   * @returns {Promise<boolean>} 로컬을 읽어 병합할 수 있었는가
+   * @returns 로컬을 읽어 병합할 수 있었는가
    */
-  async reload() {
+  async reload(): Promise<boolean> {
     if (!this.loaded || this.#loadFailed) return false
-    /** @type {Rec[]} */
-    let disk
+    let disk: Rec[]
     try {
       disk = await db.allRecords()
     } catch (err) {
@@ -267,10 +270,8 @@ export class Journal {
       return false
     }
 
-    /** @type {import('./store.js').Conflict[]} */
-    const kept = []
-    /** @type {Rec[]} */
-    const writeBack = []
+    const kept: Conflict[] = []
+    const writeBack: Rec[] = []
     for (const other of disk) {
       const mine = this.records[other.key]
       if (!mine) {
@@ -326,10 +327,10 @@ export class Journal {
    * 읽어온다. 본체 저장이 뒤늦게 실패해도 이미 남긴 사용자의 글자가 숨지 않아야 한다.
    * 저장 재시도는 `store.addConflicts()`가 같은 사본을 멱등 처리한다.
    *
-   * @param {import('./store.js').Conflict[]} conflicts
-   * @param {Rec[]} records
+   * @param conflicts
+   * @param records
    */
-  async #persistMerge(conflicts, records) {
+  async #persistMerge(conflicts: Conflict[], records: Rec[]): Promise<void> {
     if (conflicts.length) {
       await db.addConflicts(conflicts)
       this.conflicts = await db.allConflicts()
@@ -344,10 +345,9 @@ export class Journal {
    * 이 큐가 없으면 `visibilitychange`와 `online`이 겹칠 때 두 reload가 서로의 중간
    * 상태를 보고, 초기 `load()`가 끝나기 전에 pull이 먼저 실행될 수도 있다.
    *
-   * @param {{reload?: boolean, auto?: boolean}} [opts]
-   * @returns {Promise<void>}
+   * @param opts
    */
-  lifecyclePull({ reload = false, auto = false } = {}) {
+  lifecyclePull({ reload = false, auto = false }: { reload?: boolean; auto?: boolean } = {}): Promise<void> {
     const next = this.#lifecyclePull.then(async () => {
       if (this.#loading && !(await this.#loading)) return
       if (!this.loaded || this.#loadFailed) return
@@ -361,12 +361,11 @@ export class Journal {
   // ── 읽기 ────────────────────────────────────────────────────────────────
 
   /**
-   * @param {string} key
-   * @param {string} kind
-   * @param {Record<string, any>} data
-   * @returns {Rec}
+   * @param key
+   * @param kind
+   * @param data
    */
-  #at(key, kind, data) {
+  #at(key: string, kind: string, data: RecData): Rec {
     return this.records[key] ?? blank(key, kind, data)
   }
 
@@ -375,12 +374,11 @@ export class Journal {
    * an async load from replacing it with the newly rendered disk value. Write paths keep
    * using `#at` so pending input is committed as a real record.
    *
-   * @param {string} key
-   * @param {string} kind
-   * @param {Record<string, any>} data
-   * @returns {Rec}
+   * @param key
+   * @param kind
+   * @param data
    */
-  #view(key, kind, data) {
+  #view(key: string, kind: string, data: RecData): Rec {
     const rec = this.#at(key, kind, data)
     const pending = this.#pending[key]
     if (pending === undefined) return rec
@@ -388,8 +386,8 @@ export class Journal {
     return { ...rec, data: nextData }
   }
 
-  /** @param {string} dim */
-  energy(dim) {
+  /** @param dim */
+  energy(dim: string): Rec {
     return this.#view(recordKey('energy', this.date, dim), 'energy', {
       score: null,
       reason: '',
@@ -397,8 +395,8 @@ export class Journal {
     })
   }
 
-  /** @param {string} kind */
-  log(kind) {
+  /** @param kind */
+  log(kind: string): Rec {
     return this.#view(recordKey('log', this.date, kind), 'log', { text: '' })
   }
 
@@ -406,16 +404,16 @@ export class Journal {
    * 날짜 단위 한 줄 기록 (`D24`). 저장 봉투는 `log`와 같고(`log:{date}:이벤트`)
    * 키만 다르다 — 동기화·충돌·미동기화 경로를 새로 만들지 않는다.
    */
-  event() {
+  event(): Rec {
     return this.#view(recordKey('log', this.date, EVENT_KIND), 'log', { text: '' })
   }
 
-  pinned() {
+  pinned(): Rec {
     return this.#view('pinned', 'pinned', { text: '' })
   }
 
   /** 「어제」를 쓸 때 위에 띄우는 전날의「오늘」 (`D8`). */
-  previousToday() {
+  previousToday(): string {
     return this.records[recordKey('log', addDays(this.date, -1), '오늘')]?.data.text ?? ''
   }
 
@@ -423,20 +421,19 @@ export class Journal {
    * 점수를 매길 때 위에 띄우는 전날의 같은 차원 (`D21`). 「어제」블록의 `D8`과
    * 같은 형태 — 기능이 아니라 이미 있는 데이터의 자리 하나다.
    *
-   * @param {string} dim
-   * @returns {{score: number | null, reason: string}}
+   * @param dim
    */
-  previousEnergy(dim) {
+  previousEnergy(dim: string): { score: number | null; reason: string } {
     const data = this.records[recordKey('energy', addDays(this.date, -1), dim)]?.data
     return { score: data?.score ?? null, reason: data?.reason ?? '' }
   }
 
-  dirtyCount() {
+  dirtyCount(): number {
     return countDirty(Object.values(this.records))
   }
 
-  /** @param {string} key */
-  conflictsFor(key) {
+  /** @param key */
+  conflictsFor(key: string): Conflict[] {
     return this.conflicts.filter((c) => c.target === key)
   }
 
@@ -444,11 +441,10 @@ export class Journal {
    * 지금 보고 있는 날짜 밖의 충돌 사본. **화면에 붙을 자리가 없으면 인출 통로가
    * 없는 저장이 된다** (설계 취향 15항). 날짜 이동의 조합으로 닿게 한다.
    *
-   * @returns {{date: string, count: number}[]}
+   * @returns
    */
-  offscreenConflicts() {
-    /** @type {Record<string, number>} */
-    const byDate = Object.create(null)
+  offscreenConflicts(): { date: string; count: number }[] {
+    const byDate: Record<string, number> = Object.create(null)
     for (const c of this.conflicts) {
       const m = /^(?:energy|log):(\d{4}-\d{2}-\d{2}):/.exec(c.target)
       const date = m ? m[1] : null
@@ -461,12 +457,12 @@ export class Journal {
   }
 
   /** 접힌 고정 블록에도 보여야 한다. */
-  pinnedConflictCount() {
+  pinnedConflictCount(): number {
     return this.conflictsFor('pinned').length
   }
 
   /** 개정 이력. 최근 것이 위로 (`D11`, `P-3`). */
-  revisions() {
+  revisions(): Rec[] {
     return Object.values(this.records)
       .filter((r) => r.kind === 'revision')
       .sort((a, b) => (a.key < b.key ? 1 : -1))
@@ -478,10 +474,10 @@ export class Journal {
    * 내용이 실제로 달라졌을 때만 쓴다. `nextText`/`nextEnergy`가 같은 객체를 돌려주면
    * 가짜 더티이므로 저장하지 않는다.
    *
-   * @param {Rec} prev
-   * @param {Rec} next
+   * @param prev
+   * @param next
    */
-  #commit(prev, next) {
+  #commit(prev: Rec, next: Rec): void {
     // 내용이 그대로면 아무 일도 없었던 것이다 — 되돌린 편집이 더티도, 개정 이력도
     // 남기지 않는다.
     if (next === prev) return
@@ -516,9 +512,9 @@ export class Journal {
    * 수단으로 편집되고, 손가락이 스트립에 있는 동안 디바운스로 커밋됐을 수 있다.
    * 레코드를 통째로 되돌리면 **그 이유 문장이 사라진다** (불변식 3).
    *
-   * @param {Rec} snapshot 조작 전 레코드 (`updatedAt === 0`이면 손댄 적 없음)
+   * @param snapshot 조작 전 레코드 (`updatedAt === 0`이면 손댄 적 없음)
    */
-  restoreScore(snapshot) {
+  restoreScore(snapshot: Rec): void {
     const current = this.records[snapshot.key]
     if (!current || current === snapshot) return
     // 조작 중에 pull이 이 키를 받아왔으면 되돌릴 대상이 아니다 — 남의 판본이다.
@@ -547,9 +543,9 @@ export class Journal {
    * 로컬 쓰기는 화면보다 먼저 실패할 수 있다(쿼터 초과·트랜잭션 중단). 프로미스를
    * 떠 있게 두면 **화면엔 글자가 남고 앱을 다시 열면 사라진다.**
    *
-   * @param {Promise<unknown>} promise
+   * @param promise
    */
-  #persist(promise) {
+  #persist(promise: Promise<unknown>): void {
     promise.catch((err) => {
       this.storageError = `저장 실패 — 이 화면의 글자를 다른 곳에 복사해 두세요 (${err})`
     })
@@ -559,10 +555,10 @@ export class Journal {
    * 텍스트 편집의 시작값을 기억한다. 디바운스 하나 안에서만 A→B→A를 볼 수 있으면,
    * 한 번 커밋된 시험 편집은 다시 더티로 남는다. 기준값은 push가 성공할 때까지 유지한다.
    *
-   * @param {string} key
-   * @param {string} kind
+   * @param key
+   * @param kind
    */
-  #startTextSession(key, kind) {
+  #startTextSession(key: string, kind: string): void {
     if (this.#textSessions[key]) return
     delete this.#revertedText[key]
     const current = this.records[key] ?? blank(key, kind, { text: '' })
@@ -573,10 +569,10 @@ export class Journal {
    * 편집 세션이 시작된 값으로 돌아왔을 때 본체와 그 세션이 만든 revision을 되돌린다.
    * 원격 판본이 이미 들어온 경우에는 남의 값을 덮지 않도록 세션만 포기한다.
    *
-   * @param {string} key
-   * @param {{baseline: Rec, revisionKey?: string, revisionUpdatedAt?: number}} session
+   * @param key
+   * @param session
    */
-  #restoreTextSession(key, session) {
+  #restoreTextSession(key: string, session: TextSession): void {
     const current = this.records[key]
     if (current && (current.syncedAt ?? 0) > (session.baseline.syncedAt ?? 0)) {
       delete this.#textSessions[key]
@@ -616,8 +612,8 @@ export class Journal {
     delete this.#textSessions[key]
   }
 
-  /** @param {string} key @param {string} kind @param {string} text @param {number} now */
-  #commitText(key, kind, text, now) {
+  /** @param key @param kind @param text @param now */
+  #commitText(key: string, kind: string, text: string, now: number): void {
     const session = this.#textSessions[key]
     if (session && text === session.baseline.data.text) {
       this.#restoreTextSession(key, session)
@@ -630,11 +626,11 @@ export class Journal {
   /**
    * 텍스트는 디바운스해서 쓴다. 화면에는 즉시 반영되고 저장만 미뤄진다.
    *
-   * @param {string} key
-   * @param {string} kind
-   * @param {string} text
+   * @param key
+   * @param kind
+   * @param text
    */
-  #saveTextSoon(key, kind, text) {
+  #saveTextSoon(key: string, kind: string, text: string): void {
     this.#startTextSession(key, kind)
     clearTimeout(this.#timers[key])
     this.#timers[key] = setTimeout(() => {
@@ -647,7 +643,7 @@ export class Journal {
   }
 
   /** 화면을 떠나거나 앱이 가려질 때 즉시 쓴다. 폰에서 앱 전환으로 잃지 않게. */
-  flush() {
+  flush(): void {
     for (const key of Object.keys(this.#timers)) {
       clearTimeout(this.#timers[key])
       delete this.#timers[key]
@@ -665,36 +661,32 @@ export class Journal {
   }
 
   /**
-   * @type {Record<string, string>} 아직 저장되지 않은 마지막 입력값. 커밋되거나
-   * `flush()`가 지나가면 사라진다 — `#hasPendingEdit`이 이 사실에 기대고 있다.
+   * 아직 저장되지 않은 마지막 입력값. 커밋되거나 `flush()`가 지나가면 사라진다 —
+   * `#hasPendingEdit`이 이 사실에 기대고 있다.
    */
-  #pending = Object.create(null)
+  #pending: Record<string, string> = Object.create(null)
 
-  /**
-   * @type {Record<string, {baseline: Rec, revisionKey?: string, revisionUpdatedAt?: number}>}
-   */
-  #textSessions = Object.create(null)
+  #textSessions: Record<string, TextSession> = Object.create(null)
 
   /**
    * 텍스트를 원복한 직후 올리기 왕복이 진행 중일 수 있다. 그때 보낸 판본이 서버에
    * 적용되면, 원복값도 이제 서버와 달라졌으므로 다음 올리기의 입력으로 되살려야 한다.
    * 맵의 수명은 다음 새 편집·pull·해당 push 응답까지다.
-   * @type {Record<string, {baseline: Rec}>}
    */
-  #revertedText = Object.create(null)
+  #revertedText: Record<string, { baseline: Rec }> = Object.create(null)
 
   /**
-   * @param {string} kind '어제' | '오늘'
-   * @param {string} text
+   * @param kind '어제' | '오늘'
+   * @param text
    */
-  setLog(kind, text) {
+  setLog(kind: string, text: string): void {
     const key = recordKey('log', this.date, kind)
     this.#pending[key] = text
     this.#saveTextSoon(key, 'log', text)
   }
 
-  /** @param {string} text */
-  setEvent(text) {
+  /** @param text */
+  setEvent(text: string): void {
     const key = recordKey('log', this.date, EVENT_KIND)
     this.#pending[key] = text
     this.#saveTextSoon(key, 'log', text)
@@ -703,9 +695,9 @@ export class Journal {
   /**
    * 고정 블록. 편집 직전에 그날의 개정 스냅샷을 밀봉한다 (`D11`).
    *
-   * @param {string} text
+   * @param text
    */
-  setPinned(text) {
+  setPinned(text: string): void {
     this.#pending['pinned'] = text
     this.#saveTextSoon('pinned', 'pinned', text)
   }
@@ -714,10 +706,10 @@ export class Journal {
    * 그날 처음 실제로 바뀌는 시점에 **직전 내용을** 밀봉한다 (`D11`). 키가 날짜라
    * 하루 1개가 스키마로 강제된다.
    *
-   * @param {Rec} previous 바뀌기 전의 pinned 레코드
-   * @returns {string | null} 이번 커밋에서 새로 만든 revision 키
+   * @param previous 바뀌기 전의 pinned 레코드
+   * @returns 이번 커밋에서 새로 만든 revision 키
    */
-  #snapshotPinned(previous) {
+  #snapshotPinned(previous: Rec): string | null {
     const today = kstDate()
     const last = this.revisions()[0]
     const lastDay = last ? last.key.slice('revision:'.length) : null
@@ -739,18 +731,17 @@ export class Journal {
   /**
    * 점수는 라디오로만 편집된다 (`D1` 직교성). 같은 점수를 다시 누르면 해제된다.
    *
-   * @param {string} dim
-   * @param {number} score
+   * @param dim
+   * @param score
    */
-  toggleScore(dim, score) {
+  toggleScore(dim: string, score: number): void {
     const key = recordKey('energy', this.date, dim)
     // 점수와 이유는 **한 레코드를 공유한다.** 이유가 디바운스 대기 중일 때 커밋된
     // 레코드를 prev 로 잡으면, 방금 친 문장이 화면에서 사라졌다가 1초 뒤 돌아온다.
     const pending = this.#pending[key]
     const prev = this.#at(key, 'energy', { score: null, reason: '', scoredAt: null })
     const next = prev.data.score === score ? null : score
-    /** @type {{score: number | null, reason?: string}} */
-    const patch = { score: next }
+    const patch: { score: number | null; reason?: string } = { score: next }
     if (pending !== undefined) patch.reason = pending
     this.#commit(prev, nextEnergy(prev, patch, Date.now()))
   }
@@ -758,10 +749,10 @@ export class Journal {
   /**
    * 이유는 텍스트로만 편집된다 (`D1` 직교성).
    *
-   * @param {string} dim
-   * @param {string} reason
+   * @param dim
+   * @param reason
    */
-  setReason(dim, reason) {
+  setReason(dim: string, reason: string): void {
     const key = recordKey('energy', this.date, dim)
     this.#pending[key] = reason
     clearTimeout(this.#timers[key])
@@ -789,9 +780,9 @@ export class Journal {
    * 믿고 있었으므로, 날짜만 갱신하고 화면을 어제에 두면 그게 더 놀랍다. 과거를
    * 일부러 열어둔 상태라면 건드리지 않는다.
    *
-   * @returns {boolean} 날짜가 바뀌었으면 true
+   * @returns 날짜가 바뀌었으면 true
    */
-  refreshToday() {
+  refreshToday(): boolean {
     const now = kstDate()
     if (now === this.today) return false
     const wasOnToday = this.date === this.today
@@ -800,8 +791,8 @@ export class Journal {
     return true
   }
 
-  /** @param {number} days */
-  shiftDate(days) {
+  /** @param days */
+  shiftDate(days: number): void {
     this.goTo(addDays(this.date, days))
   }
 
@@ -821,25 +812,24 @@ export class Journal {
    * 같은 가드가 그래프도 지킨다 — `series.js`의 전체 스팬은 earliest→today를 하루씩
    * 걷는 루프라, 연도 하나가 어긋나면 그 루프가 65만 회가 된다.
    *
-   * @param {string} date
+   * @param date
    */
-  goTo(date) {
+  goTo(date: string): void {
     if (!isCalendarDate(date)) return
     this.flush()
     this.date = date
   }
 
-  goToday() {
+  goToday(): void {
     this.today = kstDate()
     this.goTo(this.today)
   }
 
   // ── Export / Import ─────────────────────────────────────────────────────
 
-  /** @param {string} date @param {boolean} [templateEnergy] */
-  dayFor(date, templateEnergy = true) {
-    /** @type {import('./markdown.js').DayEntry} */
-    const day = {
+  /** @param date @param templateEnergy */
+  dayFor(date: string, templateEnergy = true): DayEntry {
+    const day: DayEntry = {
       date,
       energy: [],
       logs: [],
@@ -866,7 +856,7 @@ export class Journal {
         (rec) =>
           rec.kind === 'energy' &&
           rec.key.startsWith(prefix) &&
-          !DIMS.includes(/** @type {any} */ (rec.key.slice(prefix.length))) &&
+          !(DIMS as readonly string[]).includes(rec.key.slice(prefix.length)) &&
           hasContent(rec),
       )
       .sort((a, b) => a.key.localeCompare(b.key))
@@ -884,13 +874,13 @@ export class Journal {
   }
 
   /** 하루치. 고정 블록은 들어가지 않는다 (`D13`). */
-  exportDay() {
+  exportDay(): string {
     this.flush()
     return assembleDay(this.dayFor(this.date)) + '\n'
   }
 
   /** 선택한 날짜가 속한 달. 고정 블록은 맨 위에 한 번만 들어간다. */
-  exportMonth() {
+  exportMonth(): string {
     this.flush()
     const month = this.date.slice(0, 7)
     const days = datesInRange(
@@ -910,7 +900,7 @@ export class Journal {
    * **범위는 없다 — 전체는 전체다.** S2에서 그래프 창을 범위로 쓰는 결합을 넣었다가
    * 되돌렸다 (`S-2` 철회). 날짜 범위 선택 UI는 다시 미룬 결정이다.
    */
-  exportAll() {
+  exportAll(): string {
     this.flush()
     const days = datesInRange(Object.values(this.records), null, null)
     return assemble({
@@ -923,18 +913,20 @@ export class Journal {
    * import는 **미리보기를 먼저 낸다.** 해석 못 한 줄과 덮어쓸 뻔한 것을 보여주고,
    * 사용자가 확인해야 쓴다 (불변식 3).
    *
-   * @param {string} text
+   * @param text
    */
-  previewImport(text) {
+  previewImport(text: string): {
+    days: number
+    unparsed: { line: string; where: string }[]
+    writes: Rec[]
+    skipped: string[]
+  } {
     const journal = parse(text)
     const now = Date.now()
-    /** @type {Rec[]} */
-    const writes = []
-    /** @type {string[]} */
-    const skipped = []
+    const writes: Rec[] = []
+    const skipped: string[] = []
 
-    /** @param {string} kind @param {Record<string, any>} data */
-    const isEmpty = (kind, data) => !hasContent({ kind, data })
+    const isEmpty = (kind: string, data: RecData) => !hasContent({ kind, data })
 
     // **선형 탐색이 아니다.** 예전엔 `writes.some(...)`로 매번 배열을 훑어서, 5년치
     // (하루 5레코드 × 1825일) 가져오기에 비교가 4천만 번 났다 — 폰에서 미리보기
@@ -943,16 +935,15 @@ export class Journal {
     // `Set`이 아니라 널 프로토타입 객체다. 이 파일의 `#timers`·`#pending`과 같은
     // 관용이고, 룬 파일에서 `Set`을 쓰면 린터가 `SvelteSet`을 요구한다 — 반응형이
     // 아니어야 할 지역 변수에 반응형 자료구조를 들이는 건 반대 방향이다.
-    /** @type {Record<string, true>} */
-    const staged = Object.create(null)
+    const staged: Record<string, true> = Object.create(null)
 
     /**
-     * @param {string} key
-     * @param {string} kind
-     * @param {Record<string, any>} data
-     * @param {string} label
+     * @param key
+     * @param kind
+     * @param data
+     * @param label
      */
-    const stage = (key, kind, data, label) => {
+    const stage = (key: string, kind: string, data: RecData, label: string): void => {
       // **이미 이번 가져오기에서 쓴 키면 앞엣것이 정본이다.** 한 파일에 같은 날의
       // `## 오늘`이 두 번 있으면(손으로 이어붙인 파일에서 흔하다) 뒤엣것이 앞엣것을
       // 조용히 덮어썼다 — 미리보기는 개수만 보여주므로 화면에 드러나지도 않는다.
@@ -999,10 +990,9 @@ export class Journal {
   }
 
   /**
-   * @param {Rec[]} writes
-   * @returns {Promise<{written: number, skipped: number}>}
+   * @param writes
    */
-  async applyImport(writes) {
+  async applyImport(writes: Rec[]): Promise<{ written: number; skipped: number }> {
     // 이 배열은 화면의 `$state`를 거쳐 오므로 **깊은 프록시**다. 프록시는
     // structured clone이 안 돼서 IndexedDB `put`이 `DataCloneError`로 터진다.
     // 저장소 경계를 넘기 전에 항상 벗긴다.
@@ -1029,9 +1019,9 @@ export class Journal {
    * pull이 그 위를 덮고, 뒤늦게 뜬 타이머가 원격 글자를 지운다** — 사용자는 원격
    * 문단을 본 적도 없이 잃는다.
    *
-   * @param {string} key
+   * @param key
    */
-  #hasPendingEdit(key) {
+  #hasPendingEdit(key: string): boolean {
     return this.#pending[key] !== undefined || this.#timers[key] !== undefined
   }
 
@@ -1041,9 +1031,9 @@ export class Journal {
    * 타이머로 돌리지 않는다 — 사람의 행동(앱으로 돌아옴)에 묶여 있어야 화면이 바뀐
    * 이유가 보인다. 쓰는 쪽(push)은 여전히 사람이 누른다 (불변식 2).
    *
-   * @param {{auto?: boolean}} [opts] `auto`면 최소 간격을 지킨다
+   * @param opts `auto`면 최소 간격을 지킨다
    */
-  async pullNow({ auto = false } = {}) {
+  async pullNow({ auto = false }: { auto?: boolean } = {}): Promise<void> {
     if (this.#pulling) return
     // **로컬을 못 읽었으면 받은 것을 쓰지 않는다.** `records`가 비어 있어서 모든 원격
     // 키가 `new`로 수락되는데, 디스크에는 아직 안 올린 로컬 판본이 그대로 남아 있다 —
@@ -1061,12 +1051,10 @@ export class Journal {
     this.flush()
     this.syncState = 'syncing'
 
-    /** @type {Awaited<ReturnType<typeof pull>>} */
-    let res
-    /** @type {number} */
-    let since
+    let res: PullResponse
+    let since: number
     try {
-      since = (await db.getMeta('lastPulledAt')) ?? 0
+      since = (await db.getMeta<number>('lastPulledAt')) ?? 0
     } catch {
       this.syncState = 'error'
       this.storageError = '로컬 동기화 위치를 읽지 못했습니다. 이 화면의 글자를 다른 곳에 복사해 두세요.'
@@ -1099,8 +1087,7 @@ export class Journal {
         this.syncMessage = '서버가 응답을 제대로 주지 않았습니다. 로컬은 그대로입니다.'
         return
       }
-      /** @type {Rec[]} */
-      const accepted = []
+      const accepted: Rec[] = []
       /**
        * 커서를 붙잡을 것과 배너에 셀 것은 **다르다.** 붙잡기는 "다시 받아야 한다"는
        * 사실이고, 배너는 "다른 기기와 갈렸다"는 판단이다. 예전엔 후자만으로 커서를
@@ -1109,7 +1096,7 @@ export class Journal {
        *
        * @type {Rec[]}
        */
-      const held = []
+      const held: Rec[] = []
       let diverged = 0
       for (const remote of res.records) {
         const local = this.records[remote.key]
@@ -1169,7 +1156,7 @@ export class Journal {
    * 글자를 충돌 사본으로 만든다.** 청킹으로 왕복이 길어지면서 손가락이 두 번 닿기
    * 쉬워졌다. `pullNow`의 `#pulling`과 같은 형태다.
    */
-  async pushNow() {
+  async pushNow(): Promise<void> {
     if (this.#pushing) return
     this.#pushing = true
     try {
@@ -1184,9 +1171,9 @@ export class Journal {
   #pushing = false
 
   /** 현재 응답을 기다리는 push chunk의 키만 보호한다. */
-  #pushingKeys = Object.create(null)
+  #pushingKeys: Record<string, boolean> = Object.create(null)
 
-  async #push() {
+  async #push(): Promise<void> {
     this.flush()
     const all = Object.values(this.records).filter(isDirty).map((r) => $state.snapshot(r))
     this.#pushingKeys = Object.create(null)
@@ -1211,14 +1198,13 @@ export class Journal {
       // **묶음마다 따로 보내고 따로 저장한다.** 이유는 `PUSH_CHUNK` 주석에 있다.
       for (let at = 0; at < all.length; at += PUSH_CHUNK) {
       const sent = all.slice(at, at + PUSH_CHUNK)
-      const pushingKeys = Object.create(null)
+      const pushingKeys: Record<string, boolean> = Object.create(null)
       for (const rec of sent) pushingKeys[rec.key] = true
       this.#pushingKeys = pushingKeys
-      /** @type {Record<string, Rec>} */
-      const sentByKey = Object.create(null)
+      const sentByKey: Record<string, Rec> = Object.create(null)
       for (const rec of sent) sentByKey[rec.key] = rec
 
-      const res = await push(sent)
+      const res: PushResponse = await push(sent)
       if (res.relogin) {
         for (const rec of sent) delete this.#revertedText[rec.key]
         this.syncState = 'relogin'
@@ -1233,10 +1219,8 @@ export class Journal {
         this.syncMessage = '서버가 올리기를 거절했습니다. 글자는 로컬에 그대로 있습니다.'
         return
       }
-      /** @type {Rec[]} */
-      const updates = []
-      /** @type {import('./store.js').Conflict[]} */
-      const newConflicts = []
+      const updates: Rec[] = []
+      const newConflicts: Conflict[] = []
       // **거절은 올린 게 아니다.** 예전엔 둘을 합쳐 세서 "N개 올림"이 서버 값을
       // 받아온 건까지 포함했다. 진 쪽이 비어 사본도 안 남는 경우(`F-8`)에는
       // 그 토스트가 유일한 신호인데, 그게 거짓말이면 사용자는 올라간 줄 안다.
@@ -1368,13 +1352,13 @@ export class Journal {
    * 서버와 통한 사실을 남긴다. **실패한 왕복은 찍지 않는다** — 그러면 "마지막 동기화"가
    * 아니라 "마지막 시도"가 되고, 안 맞은 채로 맞았다고 읽힌다.
    */
-  #stampSync() {
+  #stampSync(): void {
     this.lastSyncAt = Date.now()
     this.#persist(db.setMeta('lastSyncAt', this.lastSyncAt))
   }
 
-  /** @param {number} id */
-  async dismissConflict(id) {
+  /** @param id */
+  async dismissConflict(id: number): Promise<void> {
     await db.dropConflict(id)
     this.conflicts = this.conflicts.filter((c) => c.id !== id)
   }

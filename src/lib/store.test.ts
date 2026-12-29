@@ -1,12 +1,17 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-/** @typedef {typeof import('./store.js')} Store */
+type Store = typeof import('./store.ts')
 
-/** @param {unknown} result @param {unknown} [error] */
-function request(result, error) {
-  /** @type {any} */
-  const req = { result, error: error ?? null, onerror: null, onupgradeneeded: null, onsuccess: null }
+/** @param result @param error */
+function request(result: unknown, error?: unknown): any {
+  const req: any = {
+    result,
+    error: error ?? null,
+    onerror: null,
+    onupgradeneeded: null,
+    onsuccess: null,
+  }
   queueMicrotask(() => {
     if (error) req.onerror?.()
     else {
@@ -18,16 +23,12 @@ function request(result, error) {
 }
 
 function database() {
-  /** @type {Map<string, any>} */
-  const records = new Map()
-  /** @type {any[]} */
-  const conflicts = []
-  /** @type {Record<string, any>} */
-  const stores = {
+  const records = new Map<string, any>()
+  const conflicts: any[] = []
+  const stores: Record<string, any> = {
     records: {
       getAll: () => request([...records.values()]),
-      /** @param {string} key */
-      get: (key) => request(records.get(key)),
+      get: (key: string) => request(records.get(key)),
     },
     conflicts: {
       getAll: () => request([...conflicts]),
@@ -35,18 +36,13 @@ function database() {
     meta: {},
   }
 
-  /** @type {'complete' | 'error' | 'abort'} */
-  let outcome = 'complete'
+  let outcome: 'complete' | 'error' | 'abort' = 'complete'
   const db = {
     objectStoreNames: { contains: () => false },
-    /** @param {string} name */
-    createObjectStore: (name) => stores[name],
-    /** @param {string} name */
-    transaction(name) {
-      /** @type {(() => void)[]} */
-      const pending = []
-      /** @type {any} */
-      const tx = {
+    createObjectStore: (name: string) => stores[name],
+    transaction(name: string) {
+      const pending: (() => void)[] = []
+      const tx: any = {
         error: null,
         oncomplete: null,
         onerror: null,
@@ -54,13 +50,11 @@ function database() {
         objectStore: () => ({
           getAll: stores[name].getAll,
           get: stores[name].get,
-          /** @param {any} value */
-          put(value) {
+          put(value: any) {
             pending.push(() => stores[name].putValue(value))
             return request(undefined)
           },
-          /** @param {any} value */
-          add(value) {
+          add(value: any) {
             pending.push(() => stores[name].addValue(value))
             return request(undefined)
           },
@@ -82,15 +76,12 @@ function database() {
     },
   }
 
-  /** @param {any} value */
-  stores.records.putValue = (value) => records.set(value.key, value)
-  /** @param {any} value */
-  stores.conflicts.addValue = (value) => conflicts.push(value)
+  stores.records.putValue = (value: any) => records.set(value.key, value)
+  stores.conflicts.addValue = (value: any) => conflicts.push(value)
 
   return {
     db,
-    /** @param {'complete' | 'error' | 'abort'} next */
-    setOutcome(next) {
+    setOutcome(next: 'complete' | 'error' | 'abort') {
       outcome = next
     },
   }
@@ -101,14 +92,16 @@ let testCase = 0
 /**
  * Give every test a fresh store module and fake database. The query suffix
  * avoids sharing the module-level successful-open cache between test cases.
- * @param {(fake: ReturnType<typeof database>, store: Store) => any} callback
+ * @param callback
  */
-async function withStore(callback) {
+async function withStore(
+  callback: (fake: ReturnType<typeof database>, store: Store) => any,
+): Promise<any> {
   const previous = globalThis.indexedDB
   const fake = database()
-  globalThis.indexedDB = /** @type {any} */ ({ open: () => request(fake.db) })
+  globalThis.indexedDB = { open: () => request(fake.db) } as any
   try {
-    const store = await import(`./store.js?store-test=${++testCase}`)
+    const store = await import(`./store.ts?store-test=${++testCase}`)
     return await callback(fake, store)
   } finally {
     globalThis.indexedDB = previous
@@ -120,13 +113,13 @@ test('IndexedDB open failure can recover on the next access', async () => {
   const fake = database()
   let attempts = 0
   const temporaryFailure = new Error('temporary IndexedDB failure')
-  globalThis.indexedDB = /** @type {any} */ ({
+  globalThis.indexedDB = {
     open() {
       attempts += 1
       return attempts === 1 ? request(null, temporaryFailure) : request(fake.db)
     },
-  })
-  const store = await import(`./store.js?store-test=${++testCase}`)
+  } as any
+  const store = await import(`./store.ts?store-test=${++testCase}`)
 
   try {
     await assert.rejects(store.allRecords(), temporaryFailure)

@@ -7,13 +7,14 @@ import { existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { version as ESBUILD_VERSION } from 'esbuild'
 
 import {
   harnessCacheIdentity,
   harnessCacheKey,
   harnessCachePath,
   loadJournal,
-} from './state.harness.js'
+} from './state.harness.ts'
 
 const SOURCE = 'export class Journal {}'
 const CHECKOUT = '/tmp/journal-a'
@@ -23,43 +24,50 @@ const HARNESS = 'export function loadJournal() {}'
 
 test('같은 소스·환경은 같은 캐시 키를 쓴다', () => {
   assert.equal(
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS),
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS),
+    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
+    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
   )
 })
 
 test('소스가 바뀌면 캐시를 다시 만든다', () => {
   assert.notEqual(
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS),
-    harnessCacheKey(`${SOURCE}\n// changed`, CHECKOUT, SVELTE, RUNTIME, HARNESS),
+    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
+    harnessCacheKey(`${SOURCE}\n// changed`, CHECKOUT, SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
   )
 })
 
 test('다른 클론의 컴파일 산출물을 재사용하지 않는다', () => {
   assert.notEqual(
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS),
-    harnessCacheKey(SOURCE, '/tmp/journal-b', SVELTE, RUNTIME, HARNESS),
+    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
+    harnessCacheKey(SOURCE, '/tmp/journal-b', SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
   )
 })
 
 test('컴파일러가 바뀌면 캐시를 다시 만든다', () => {
   assert.notEqual(
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS),
-    harnessCacheKey(SOURCE, CHECKOUT, '5.63.0', RUNTIME, HARNESS),
+    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
+    harnessCacheKey(SOURCE, CHECKOUT, '5.63.0', RUNTIME, HARNESS, ESBUILD_VERSION),
   )
 })
 
 test('런타임 설치 경로가 바뀌면 캐시를 다시 만든다', () => {
   assert.notEqual(
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS),
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, 'file:///tmp/journal-b/runtime.js', HARNESS),
+    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
+    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, 'file:///tmp/journal-b/runtime.js', HARNESS, ESBUILD_VERSION),
   )
 })
 
 test('하네스 변환 로직이 바뀌면 캐시를 다시 만든다', () => {
   assert.notEqual(
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS),
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, `${HARNESS}\n// changed`),
+    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
+    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, `${HARNESS}\n// changed`, ESBUILD_VERSION),
+  )
+})
+
+test('esbuild가 바뀌면 캐시를 다시 만든다', () => {
+  assert.notEqual(
+    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, '0.28.2'),
+    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, '0.0.0'),
   )
 })
 
@@ -70,19 +78,20 @@ test('실제 캐시 경로가 클론·컴파일러·런타임·하네스 정체�
   assert.equal(id.runtime, import.meta.resolve('svelte/internal/client'))
   assert.equal(
     id.harnessSource,
-    readFileSync(new URL('./state.harness.js', import.meta.url), 'utf8'),
+    readFileSync(new URL('./state.harness.ts', import.meta.url), 'utf8'),
   )
+  assert.equal(id.esbuildVersion, ESBUILD_VERSION)
 
   const expected = join(
     tmpdir(),
     'journal-state-harness',
-    `${harnessCacheKey(SOURCE, id.checkout, id.svelteVersion, id.runtime, id.harnessSource)}.mjs`,
+    `${harnessCacheKey(SOURCE, id.checkout, id.svelteVersion, id.runtime, id.harnessSource, id.esbuildVersion)}.mjs`,
   )
   assert.equal(harnessCachePath(SOURCE), expected)
 })
 
 test('loadJournal이 실제 클론의 캐시 경로에 산출물을 만든다', async () => {
-  const source = readFileSync(new URL('./state.svelte.js', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('./state.svelte.ts', import.meta.url), 'utf8')
   const out = harnessCachePath(source)
   const { Journal } = await loadJournal()
 
@@ -91,6 +100,6 @@ test('loadJournal이 실제 클론의 캐시 경로에 산출물을 만든다', 
 
   const code = readFileSync(out, 'utf8')
   const checkout = fileURLToPath(new URL('.', import.meta.url))
-  const storeUrl = pathToFileURL(join(checkout, 'state.harness.store.js')).href
+  const storeUrl = pathToFileURL(join(checkout, 'state.harness.store.ts')).href
   assert.ok(code.includes(storeUrl), '산출물이 이 클론의 하네스 대역을 가리켜야 한다')
 })

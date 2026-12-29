@@ -1,14 +1,14 @@
-<script>
+<script lang="ts">
   // 「어제」를 쓸 때 전날의「오늘」을 읽기 전용으로 위에 띄운다 (`D8`).
   // 새 기능이 아니라 이미 있는 데이터를 다른 자리에 보여주는 것뿐이다 — 다시 떠올려
   // 쓰기가 아니라 보면서 회고하기가 된다.
 
   import Conflicts from './Conflicts.svelte'
-  import { autogrow } from './autogrow.js'
-  import { kstDate, kstTime, kstTimestamp } from './date.js'
+  import { autogrow } from './autogrow.ts'
+  import { kstDate, kstTime, kstTimestamp } from './date.ts'
+  import type { Journal } from './state.svelte.ts'
 
-  /** @type {{journal: import('./state.svelte.js').Journal, kind: string}} */
-  let { journal, kind } = $props()
+  let { journal, kind }: { journal: Journal; kind: string } = $props()
 
   let rec = $derived(journal.log(kind))
   let previous = $derived(kind === '어제' ? journal.previousToday() : '')
@@ -44,7 +44,8 @@
     aria-label={`${kind} 기록`}
     placeholder="- "
     value={rec.data.text}
-    oninput={(/** @type {Event & {currentTarget: HTMLTextAreaElement}} */ e) => journal.setLog(kind, e.currentTarget.value)}
+    oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) =>
+      journal.setLog(kind, e.currentTarget.value)}
     onblur={() => journal.flush()}
   ></textarea>
 

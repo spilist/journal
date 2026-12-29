@@ -5,7 +5,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { verifyAccess } from './access.js'
+import { verifyAccess } from './access.ts'
 
 const TEAM = 'stdy-test.cloudflareaccess.com'
 const AUD = 'aud-for-tests'

@@ -36,6 +36,22 @@ export default tseslint.config(
     },
   },
 
+  // 룬 모듈(`*.svelte.ts`)은 Svelte 파서가 아니라 TypeScript 파서가 읽는다.
+  {
+    files: ['**/*.svelte.ts', '**/*.svelte.js'],
+    languageOptions: {
+      parser: tseslint.parser,
+    },
+  },
+
+  // 테스트 대역은 가짜 DOM·IndexedDB를 쓰므로 any를 허용한다. 프로덕션은 아니다.
+  {
+    files: ['**/*.test.ts', '**/*.harness.ts', '**/*.harness.*.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+    },
+  },
+
   {
     files: [
       'scripts/**',
@@ -47,4 +63,5 @@ export default tseslint.config(
     ],
     languageOptions: { globals: { ...globals.node } },
   },
+
 )

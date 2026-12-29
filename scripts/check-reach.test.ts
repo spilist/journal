@@ -4,18 +4,18 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { compare, isProduction } from './check-reach.mjs'
+import { compare, isProduction } from './check-reach.ts'
 
 test('프로덕션으로 세는 것과 안 세는 것', () => {
-  for (const f of ['src/lib/merge.js', 'src/App.svelte', 'worker/index.js', 'scripts/gen-sw.mjs']) {
+  for (const f of ['src/lib/merge.ts', 'src/App.svelte', 'worker/index.ts', 'scripts/gen-sw.ts']) {
     assert.equal(isProduction(f), true, f)
   }
   // 테스트·하네스는 제 자신을 세지 않는다. 세면 래칫이 공짜로 초록이 된다.
-  for (const f of ['src/lib/merge.test.js', 'src/lib/state.harness.js', 'src/lib/state.harness.store.js']) {
+  for (const f of ['src/lib/merge.test.ts', 'src/lib/state.harness.ts', 'src/lib/state.harness.store.ts']) {
     assert.equal(isProduction(f), false, f)
   }
   // 설정 파일과 리포 밖 경로도 아니다.
-  for (const f of ['vite.config.js', 'eslint.config.js', 'docs/handoff.md', 'index.html']) {
+  for (const f of ['vite.config.ts', 'eslint.config.ts', 'docs/handoff.md', 'index.html']) {
     assert.equal(isProduction(f), false, f)
   }
 })

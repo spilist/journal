@@ -7,7 +7,7 @@
 // 파싱 실패는 던지지 않고 `unparsed`에 원문 그대로 모은다. 저널은 다시 못 쓰므로
 // 해석 못 한 줄을 조용히 버리는 것이 가장 나쁜 실패다.
 
-import { fromH1, toH1 } from './date.js'
+import { fromH1, toH1 } from './date.ts'
 
 /** 화면과 조립의 기본 순서. `dim` 자체는 스키마에서 열려 있다 (`D20`). */
 export const DIMS = /** @type {const} */ (['인지', '정서', '육체'])
@@ -21,11 +21,11 @@ export const EVENT_KIND = '이벤트'
 
 const ENERGY = '에너지'
 
-/** @typedef {{dim: string, score: number | null, reason: string}} EnergyEntry */
-/** @typedef {{kind: string, text: string}} LogEntry */
-/** @typedef {{date: string, energy: EnergyEntry[], logs: LogEntry[], event: string}} DayEntry */
-/** @typedef {{line: string, where: string}} Unparsed */
-/** @typedef {{pinned: string, days: DayEntry[], unparsed: Unparsed[]}} Journal */
+export type EnergyEntry = { dim: string; score: number | null; reason: string }
+export type LogEntry = { kind: string; text: string }
+export type DayEntry = { date: string; energy: EnergyEntry[]; logs: LogEntry[]; event: string }
+export type Unparsed = { line: string; where: string }
+export type Journal = { pinned: string; days: DayEntry[]; unparsed: Unparsed[] }
 
 /** 점수는 1~10만 점수로 본다. `- 인지: 12. 어쩌고`의 12는 이유의 일부다. */
 const ENERGY_LINE = /^-[ \t]*([^:]+):[ \t]?([\s\S]*)$/
@@ -33,10 +33,9 @@ const SCORE_PREFIX = /^(10|[1-9])\.[ \t]?([\s\S]*)$/
 const ENERGY_CONTINUATION = /^( {2}|\t)(.*)$/
 
 /**
- * @param {string} body
- * @returns {string} 제목 줄 다음의 선행 개행과 블록 사이 후행 개행을 걷어낸 본문
+ * @returns 제목 줄 다음의 선행 개행과 블록 사이 후행 개행을 걷어낸 본문
  */
-function trimSectionBody(body) {
+function trimSectionBody(body: string): string {
   return body.replace(/^\n/, '').replace(/\n+$/, '')
 }
 
@@ -44,17 +43,14 @@ function trimSectionBody(body) {
  * `# ` 또는 `## ` 로 시작하는 섹션으로 자른다. 제목 앞의 내용은 버리지 않고
  * 첫 원소의 `heading: null`로 돌려준다.
  *
- * @param {string} text
- * @param {string} marker '# ' | '## '
- * @returns {{heading: string | null, body: string}[]}
+ * @param text
+ * @param marker '# ' | '## '
+ * @returns
  */
-function splitSections(text, marker) {
-  /** @type {{heading: string | null, body: string}[]} */
-  const out = []
-  /** @type {string[]} */
-  let buffer = []
-  /** @type {string | null} */
-  let heading = null
+function splitSections(text: string, marker: string): { heading: string | null; body: string }[] {
+  const out: { heading: string | null; body: string }[] = []
+  let buffer: string[] = []
+  let heading: string | null = null
   let started = false
 
   for (const line of text.split('\n')) {
@@ -72,17 +68,13 @@ function splitSections(text, marker) {
 }
 
 /**
- * @param {string} raw 마크다운 전체
- * @returns {Journal}
+ * @param raw 마크다운 전체
  */
-export function parse(raw) {
+export function parse(raw: string): Journal {
   const text = raw.replace(/\r\n/g, '\n')
-  /** @type {DayEntry[]} */
-  const days = []
-  /** @type {Unparsed[]} */
-  const unparsed = []
-  /** @type {string[]} */
-  const pinnedParts = []
+  const days: DayEntry[] = []
+  const unparsed: Unparsed[] = []
+  const pinnedParts: string[] = []
 
   for (const section of splitSections(text, '# ')) {
     if (section.heading === null) {
@@ -112,10 +104,8 @@ export function parse(raw) {
       continue
     }
 
-    /** @type {EnergyEntry[]} */
-    const energy = []
-    /** @type {LogEntry[]} */
-    const logs = []
+    const energy: EnergyEntry[] = []
+    const logs: LogEntry[] = []
     // 날짜 단위 기록. 위치와 무관하게 이 날짜의 것으로 읽는다 — 조립은 H1 바로
     // 아래로 정규화하므로, 아래쪽에 쓴 섹션도 왕복에서 위로 올라간다.
     let event = ''
@@ -130,7 +120,7 @@ export function parse(raw) {
       // 본문(`block.body`)과 모르는 섹션의 원문은 그대로 둔다.
       const name = block.heading.trim().normalize('NFC')
       if (name === ENERGY) {
-        let previous = null
+        let previous: EnergyEntry | null = null
         for (const line of trimSectionBody(block.body).split('\n')) {
           if (!line.trim()) continue
           const continuation = ENERGY_CONTINUATION.exec(line)
@@ -147,7 +137,7 @@ export function parse(raw) {
             previous = null
           }
         }
-      } else if (LOG_KINDS.includes(/** @type {any} */ (name))) {
+      } else if ((LOG_KINDS as readonly string[]).includes(name)) {
         logs.push({ kind: name, text: trimSectionBody(block.body) })
       } else if (name === EVENT_KIND) {
         // 두 번 나오면(손으로 이어붙인 파일) 두 번째를 버리지 않고 잇는다 —
@@ -177,10 +167,9 @@ export function parse(raw) {
 }
 
 /**
- * @param {string} line
- * @returns {EnergyEntry | null}
+ * @param line
  */
-export function parseEnergyLine(line) {
+export function parseEnergyLine(line: string): EnergyEntry | null {
   const m = ENERGY_LINE.exec(line)
   if (!m) return null
   // **차원 이름은 NFC로 정규화한다.** macOS에서 온 파일은 한글이 NFD(자모 분해)로
@@ -199,10 +188,9 @@ export function parseEnergyLine(line) {
 }
 
 /**
- * @param {EnergyEntry} entry
- * @returns {string}
+ * @param entry
  */
-export function assembleEnergyLine({ dim, score, reason }) {
+export function assembleEnergyLine({ dim, score, reason }: EnergyEntry): string {
   let line = `- ${dim}:`
   if (score !== null && score !== undefined) line += ` ${score}.`
   if (!reason) return line
@@ -217,10 +205,9 @@ export function assembleEnergyLine({ dim, score, reason }) {
 /**
  * 하루치. **고정 블록은 들어가지 않는다** (`D13`, 사용자 명시).
  *
- * @param {DayEntry} day
- * @returns {string}
+ * @param day
  */
-export function assembleDay(day) {
+export function assembleDay(day: DayEntry): string {
   const blocks = [`# ${toH1(day.date)}`]
   // 이벤트는 H1 바로 아래다 — 화면(에너지 위)과 같은 순서라 다시 읽히기 쉽다.
   // 비어 있으면 만들지 않는다 — 없던 줄을 더하면 왕복이 깨진다.
@@ -237,10 +224,9 @@ export function assembleDay(day) {
  * 전체. 하루치와 **같은 조립 함수에 범위만 다르게 준 것**이므로 기능이 하나다 (`D13`).
  * 날짜는 내림차순 — `references/sample.md`와 같은 순서다.
  *
- * @param {{pinned?: string, days: DayEntry[]}} journal
- * @returns {string}
+ * @param journal
  */
-export function assemble({ pinned = '', days }) {
+export function assemble({ pinned = '', days }: { pinned?: string; days: DayEntry[] }): string {
   const sorted = [...days].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
   const parts = []
   if (pinned) parts.push(pinned)

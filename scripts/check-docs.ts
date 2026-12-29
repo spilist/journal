@@ -43,10 +43,10 @@ const FENCE = /^\s{0,3}(`{3,}|~{3,})/
 /**
  * 링크가 아닌 구간을 공백으로 덮는다. 열이 유지되므로 뒤의 정규식이 그대로 돈다.
  *
- * @param {string} line
- * @param {{inComment: boolean}} state HTML 주석은 줄을 넘는다
+ * @param line
+ * @param state HTML 주석은 줄을 넘는다
  */
-function mask(line, state) {
+function mask(line: string, state: { inComment: boolean }): string {
   let out = ''
   let i = 0
   while (i < line.length) {
@@ -81,15 +81,15 @@ function mask(line, state) {
 /**
  * 한 파일의 링크 위반. **IO를 하지 않는다** — 그래서 테스트가 가능하다.
  *
- * @param {string} text
- * @param {(target: string) => boolean | null} lookup 대상이 있는가. `null`이면 리포 밖이라 묻지 않는다
- * @returns {{line: number, message: string}[]}
+ * @param text
+ * @param lookup 대상이 있는가. `null`이면 리포 밖이라 묻지 않는다
  */
-export function scanLinks(text, lookup) {
-  /** @type {{line: number, message: string}[]} */
-  const problems = []
-  /** @type {string | null} */
-  let fence = null
+export function scanLinks(
+  text: string,
+  lookup: (target: string) => boolean | null,
+): { line: number; message: string }[] {
+  const problems: { line: number; message: string }[] = []
+  let fence: string | null = null
   const state = { inComment: false }
 
   text.split('\n').forEach((raw, i) => {
@@ -102,8 +102,7 @@ export function scanLinks(text, lookup) {
     if (fence !== null) return
 
     const line = mask(raw, state)
-    /** @type {string[]} */
-    const targets = []
+    const targets: string[] = []
     for (const m of line.matchAll(INLINE)) targets.push(m[1])
     const ref = REFERENCE.exec(line)
     if (ref) targets.push(ref[1])
@@ -149,12 +148,10 @@ const AC_ROW = /^\|\s*\*{0,2}(AC-\d+)\*{0,2}\s*\|\s*`?(unit|manual)`?\s*\|/
  *
  * 사람의 기억으로 지킬 수 없고 규칙이 한 줄이라 여기서 강제한다.
  *
- * @param {{file: string, text: string}[]} docs
- * @returns {string[]}
+ * @param docs
  */
-export function scanAcIds(docs) {
-  /** @type {Map<string, {file: string, line: number, type: string}[]>} */
-  const seen = new Map()
+export function scanAcIds(docs: { file: string; text: string }[]): string[] {
+  const seen = new Map<string, { file: string; line: number; type: string }[]>()
   for (const { file, text } of docs) {
     text.split('\n').forEach((line, i) => {
       const m = AC_ROW.exec(line)
@@ -164,7 +161,7 @@ export function scanAcIds(docs) {
       seen.set(m[1], list)
     })
   }
-  const problems = []
+  const problems: string[] = []
   for (const [id, sites] of seen) {
     if (sites.length < 2) continue
     problems.push(
@@ -175,8 +172,8 @@ export function scanAcIds(docs) {
   return problems
 }
 
-/** @param {string} p */
-function decode(p) {
+/** @param p */
+function decode(p: string): string {
   // `%`가 인코딩이 아닌 경우(`50%-off.md`)에 URIError로 죽지 않게 한다.
   try {
     return decodeURIComponent(p)
@@ -207,8 +204,8 @@ async function main() {
   const docs = []
 
   for (const file of files) {
-    /** @param {string} target */
-    const lookup = (target) => {
+    /** @param target */
+    const lookup = (target: string): boolean | null => {
       const abs = resolve(dirname(file), decode(target))
       const rel = relative(root, abs)
       if (rel.startsWith('..')) return null // 리포 밖 — 묻지 않는다

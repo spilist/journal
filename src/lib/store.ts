@@ -1,20 +1,21 @@
 // 로컬 IndexedDB. **여기가 작업 정본이고 D1은 동기화 대상이다** (불변식 1).
 // 네트워크 없이 앱이 완전히 동작해야 하므로 모든 읽기·쓰기가 여기서 끝난다.
 //
-// 레코드는 `merge.js`의 봉투 하나로 통일했다 — `{key, kind, data, updatedAt, syncedAt}`.
+// 레코드는 `merge.ts`의 봉투 하나로 통일했다 — `{key, kind, data, updatedAt, syncedAt}`.
 // 스토어를 종류별로 쪼개면 동기화가 종류마다 갈라지는데, 병합 규칙은 하나뿐이다.
 
-/** @typedef {import('./merge.js').Rec} Rec */
+import type { ConflictCopy, Rec } from './merge.ts'
+
+export type Conflict = ConflictCopy & { id?: number }
 
 const DB_NAME = 'journal'
 const DB_VERSION = 1
 
-/** @type {Promise<IDBDatabase> | null} */
-let opening = null
+let opening: Promise<IDBDatabase> | null = null
 
-function open() {
+function open(): Promise<IDBDatabase> {
   if (opening) return opening
-  const attempt = new Promise((resolve, reject) => {
+  const attempt = new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION)
     req.onupgradeneeded = () => {
       const db = req.result
@@ -37,10 +38,9 @@ function open() {
 
 /**
  * @template T
- * @param {IDBRequest<T>} req
- * @returns {Promise<T>}
+ * @param req
  */
-function done(req) {
+function done<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error)
@@ -52,10 +52,9 @@ function done(req) {
  *
  * An explicit abort does not have to produce a request error, so rejecting on
  * both error paths prevents a failed write from leaving its caller pending.
- * @param {IDBTransaction} tx
- * @returns {Promise<void>}
+ * @param tx
  */
-function transactionDone(tx) {
+function transactionDone(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve()
     tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'))
@@ -64,23 +63,22 @@ function transactionDone(tx) {
 }
 
 /**
- * @param {string} name
- * @param {IDBTransactionMode} mode
+ * @param name
+ * @param mode
  */
-async function store(name, mode) {
+async function store(name: string, mode: IDBTransactionMode): Promise<IDBObjectStore> {
   const db = await open()
   return db.transaction(name, mode).objectStore(name)
 }
 
-/** @returns {Promise<Rec[]>} */
-export async function allRecords() {
-  return done(/** @type {IDBRequest<Rec[]>} */ ((await store('records', 'readonly')).getAll()))
+export async function allRecords(): Promise<Rec[]> {
+  return done((await store('records', 'readonly')).getAll() as IDBRequest<Rec[]>)
 }
 
 /**
- * @param {Rec[]} records
+ * @param records
  */
-export async function putRecords(records) {
+export async function putRecords(records: Rec[]): Promise<void> {
   if (!records.length) return
   const db = await open()
   const tx = db.transaction('records', 'readwrite')
@@ -93,16 +91,15 @@ export async function putRecords(records) {
  * 같은 readwrite 트랜잭션 안에서 현재 updatedAt을 읽고 비교하므로, 두 탭의 쓰기
  * 순서가 어떻게 겹쳐도 더 새로 저장된 글자가 이긴다.
  *
- * @param {Rec[]} records
- * @returns {Promise<Rec[]>} 실제로 저장한 레코드
+ * @param records
+ * @returns 실제로 저장한 레코드
  */
-export async function putRecordsIfNewer(records) {
+export async function putRecordsIfNewer(records: Rec[]): Promise<Rec[]> {
   if (!records.length) return []
   const db = await open()
   const tx = db.transaction('records', 'readwrite')
   const os = tx.objectStore('records')
-  /** @type {Rec[]} */
-  const stored = []
+  const stored: Rec[] = []
   for (const rec of records) {
     const req = os.get(rec.key)
     req.onsuccess = () => {
@@ -116,36 +113,33 @@ export async function putRecordsIfNewer(records) {
   return stored
 }
 
-/** @param {Rec} record */
-export function putRecord(record) {
+/** @param record */
+export function putRecord(record: Rec): Promise<void> {
   return putRecords([record])
 }
 
-/** @param {string} key */
-export async function dropRecord(key) {
-  return done((await store('records', 'readwrite')).delete(key))
+/** @param key */
+export async function dropRecord(key: string): Promise<void> {
+  await done((await store('records', 'readwrite')).delete(key))
 }
 
-/** @typedef {{id?: number, target: string, text: string, at: number}} Conflict */
-
-/** @param {Conflict} conflict @returns {string} */
-function conflictKey(conflict) {
+/** @param conflict @returns */
+function conflictKey(conflict: Conflict): string {
   return JSON.stringify([conflict.target, conflict.text, conflict.at])
 }
 
-/** @returns {Promise<Conflict[]>} */
-export async function allConflicts() {
-  return done(/** @type {IDBRequest<Conflict[]>} */ ((await store('conflicts', 'readonly')).getAll()))
+export async function allConflicts(): Promise<Conflict[]> {
+  return done((await store('conflicts', 'readonly')).getAll() as IDBRequest<Conflict[]>)
 }
 
-/** @param {Conflict[]} conflicts */
-export async function addConflicts(conflicts) {
+/** @param conflicts */
+export async function addConflicts(conflicts: Conflict[]): Promise<void> {
   if (!conflicts.length) return
   const db = await open()
   const tx = db.transaction('conflicts', 'readwrite')
   const os = tx.objectStore('conflicts')
-  const existing = new Set()
-  const req = os.getAll()
+  const existing = new Set<string>()
+  const req = os.getAll() as IDBRequest<Conflict[]>
   req.onsuccess = () => {
     for (const c of req.result) existing.add(conflictKey(c))
     for (const c of conflicts) {
@@ -158,26 +152,28 @@ export async function addConflicts(conflicts) {
   await transactionDone(tx)
 }
 
-/** @param {number} id */
-export async function dropConflict(id) {
-  return done((await store('conflicts', 'readwrite')).delete(id))
+/** @param id */
+export async function dropConflict(id: number): Promise<void> {
+  await done((await store('conflicts', 'readwrite')).delete(id))
 }
 
 /**
- * @param {string} k
- * @returns {Promise<any>}
+ * @param k
+ * @returns
  */
-export async function getMeta(k) {
-  const row = await done(/** @type {IDBRequest<{k: string, v: any} | undefined>} */ ((await store('meta', 'readonly')).get(k)))
+export async function getMeta<T = unknown>(k: string): Promise<T | undefined> {
+  const row = await done(
+    (await store('meta', 'readonly')).get(k) as IDBRequest<{ k: string; v: T } | undefined>,
+  )
   return row?.v
 }
 
 /**
- * @param {string} k
- * @param {any} v
+ * @param k
+ * @param v
  */
-export async function setMeta(k, v) {
-  return done((await store('meta', 'readwrite')).put({ k, v }))
+export async function setMeta(k: string, v: unknown): Promise<void> {
+  await done((await store('meta', 'readwrite')).put({ k, v }))
 }
 
 /**
@@ -185,9 +181,9 @@ export async function setMeta(k, v) {
  * 승인된다. **거절돼도 앱은 그대로 동작한다** — push를 안 누르면 잃을 수 있다는
  * 사실이 바뀌지 않을 뿐이다.
  *
- * @returns {Promise<boolean>}
+ * @returns
  */
-export async function requestPersistence() {
+export async function requestPersistence(): Promise<boolean> {
   if (!navigator.storage?.persist) return false
   if (await navigator.storage.persisted?.()) return true
   return navigator.storage.persist()

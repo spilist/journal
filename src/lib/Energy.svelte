@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
   // 점수는 라디오로만, 이유는 텍스트로만 편집된다 (`D1`). 두 수단이 같은 값을
   // 건드리지 않으므로 표면이 겹치지 않는다.
   //
@@ -6,14 +6,19 @@
   // 새 UI를 하나 더 만들지 않고 조작 방식만 늘린 것이다 (설계 취향 1항).
   // 슬라이더(`input[type=range]`)를 쓰지 않은 이유는 `P-1` 참조.
 
-  import { autogrow } from './autogrow.js'
-  import { kstDate, kstTime } from './date.js'
-  import { moveScore } from './merge.js'
+  import { autogrow } from './autogrow.ts'
+  import { kstDate, kstTime } from './date.ts'
+  import { moveScore } from './merge.ts'
+  import type { Rec } from './merge.ts'
+  import type { Journal } from './state.svelte.ts'
   import Conflicts from './Conflicts.svelte'
   import Graph from './Graph.svelte'
 
-  /** @type {{journal: import('./state.svelte.js').Journal, dims: readonly string[], ondate?: (date: string) => void}} */
-  let { journal, dims, ondate } = $props()
+  let {
+    journal,
+    dims,
+    ondate,
+  }: { journal: Journal; dims: readonly string[]; ondate?: (date: string) => void } = $props()
 
   const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
@@ -29,32 +34,36 @@
    *
    * `before`는 **레코드 통째로** 들고 있는다. 점수만 들고 있으면 취소를 되돌릴 때
    * `updatedAt`이 지금으로 남아, 값은 그대로인데 더티가 된다 (`F-8`).
-   *
-   * @type {{dim: string, id: number, start: number, before: import('./merge.js').Rec, moved: boolean} | null}
    */
-  let drag = null
+  let drag: {
+    dim: string
+    id: number
+    start: number
+    before: Rec
+    moved: boolean
+  } | null = null
 
   /**
    * 손가락 x좌표를 점수로 바꾼다. 버튼 경계가 아니라 스트립 전체를 기준으로 재므로
    * 버튼 사이 간격에서도 값이 끊기지 않는다.
    *
-   * @param {HTMLElement} strip
-   * @param {number} clientX
-   * @returns {number} 1..10
+   * @param strip
+   * @param clientX
+   * @returns 1..10
    */
-  function scoreAt(strip, clientX) {
+  function scoreAt(strip: HTMLElement, clientX: number): number {
     const rect = strip.getBoundingClientRect()
     const ratio = (clientX - rect.left) / rect.width
     return Math.min(10, Math.max(1, Math.ceil(ratio * 10)))
   }
 
   /**
-   * @param {PointerEvent} e
-   * @param {string} dim
+   * @param e
+   * @param dim
    */
-  function onDown(e, dim) {
+  function onDown(e: PointerEvent, dim: string): void {
     if (drag || e.button !== 0 || !e.isPrimary) return
-    const strip = /** @type {HTMLElement} */ (e.currentTarget)
+    const strip = e.currentTarget as HTMLElement
     strip.setPointerCapture(e.pointerId)
     const picked = scoreAt(strip, e.clientX)
     // 취소될 수 있으므로 누르기 전 레코드를 들고 있는다 (아래 `onCancel`).
@@ -64,12 +73,12 @@
   }
 
   /**
-   * @param {PointerEvent} e
-   * @param {string} dim
+   * @param e
+   * @param dim
    */
-  function onMove(e, dim) {
+  function onMove(e: PointerEvent, dim: string): void {
     if (!drag || drag.dim !== dim || drag.id !== e.pointerId) return
-    const picked = scoreAt(/** @type {HTMLElement} */ (e.currentTarget), e.clientX)
+    const picked = scoreAt(e.currentTarget as HTMLElement, e.clientX)
     if (picked === drag.start && !drag.moved) return
     drag.moved = true
     if (journal.energy(dim).data.score !== picked) journal.toggleScore(dim, picked)
@@ -78,19 +87,19 @@
   /**
    * 키보드로도 값을 옮긴다 — 데스크톱에서 마우스를 쓰지 않아도 되게.
    *
-   * @param {KeyboardEvent} e
-   * @param {string} dim
+   * @param e
+   * @param dim
    */
-  function onKey(e, dim) {
-    const current = journal.energy(dim).data.score
+  function onKey(e: KeyboardEvent, dim: string): void {
+    const current = journal.energy(dim).data.score ?? null
     if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
       e.preventDefault()
       const next = moveScore(current, 1)
-      if (next !== current) journal.toggleScore(dim, /** @type {number} */ (next))
+      if (next !== null && next !== current) journal.toggleScore(dim, next)
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
       e.preventDefault()
       const next = moveScore(current, -1)
-      if (next !== current) journal.toggleScore(dim, /** @type {number} */ (next))
+      if (next !== null && next !== current) journal.toggleScore(dim, next)
     } else if ((e.key === 'Backspace' || e.key === 'Delete') && current !== null) {
       e.preventDefault()
       journal.toggleScore(dim, current)
@@ -101,10 +110,10 @@
   }
 
   /**
-   * @param {PointerEvent} e
-   * @param {string} dim
+   * @param e
+   * @param dim
    */
-  function onUp(e, dim) {
+  function onUp(e: PointerEvent, dim: string): void {
     if (!drag || drag.dim !== dim || drag.id !== e.pointerId) return
     // 움직이지 않고 이미 켜져 있던 점수를 눌렀으면 해제다 (`SC-3`).
     if (!drag.moved && drag.before.data.score === drag.start) journal.toggleScore(dim, drag.start)
@@ -117,10 +126,10 @@
    * 이걸 `onUp`으로 흘리면 **스크롤만 했는데 점수가 지워진다.** 누르기 전 레코드로
    * 되돌린다 — 값만 되돌리면 손댄 적 없는 칸이 더티로 남아 빈 값이 올라간다 (`F-8`).
    *
-   * @param {PointerEvent} e
-   * @param {string} dim
+   * @param e
+   * @param dim
    */
-  function onCancel(e, dim) {
+  function onCancel(e: PointerEvent, dim: string): void {
     if (!drag || drag.dim !== dim || drag.id !== e.pointerId) return
     journal.restoreScore(drag.before)
     drag = null
@@ -206,7 +215,7 @@
             tabindex="-1"
             class="cell"
             class:on={rec.data.score === score}
-            class:filled={rec.data.score !== null && score <= rec.data.score}
+            class:filled={rec.data.score != null && score <= rec.data.score}
           >{score}</span>
         {/each}
       </div>

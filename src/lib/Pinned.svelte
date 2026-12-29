@@ -1,33 +1,38 @@
-<script>
+<script lang="ts">
   // 「잊지 않을 것」. 어느 날짜에서나 보이고, 접혀 있고, 한 번에 펼쳐진다.
   //
   // **제목을 앱이 모른다** (`D10`) — 텍스트가 자기 제목(`# ...`)을 품고 있으므로
   // 「하반기 목표」로 고정할 필요가 없고, 사용자가 언제든 바꾼다.
 
   import Conflicts from './Conflicts.svelte'
-  import { autogrow } from './autogrow.js'
-  import { kstDate, kstTime, kstTimestamp } from './date.js'
-  import { diffLines } from './diff.js'
+  import { autogrow } from './autogrow.ts'
+  import { kstDate, kstTime, kstTimestamp } from './date.ts'
+  import { diffLines } from './diff.ts'
+  import type { Journal } from './state.svelte.ts'
 
-  /** @type {{journal: import('./state.svelte.js').Journal}} */
-  let { journal } = $props()
+  let { journal }: { journal: Journal } = $props()
 
   let rec = $derived(journal.pinned())
   let revisions = $derived(journal.revisions())
 
   /** 접혀 있을 때 보여줄 한 줄. 첫 번째 `# ` 제목 줄을 쓴다. */
   let title = $derived(
-    (rec.data.text.split('\n').find((/** @type {string} */ l) => l.startsWith('# ')) ?? '# 잊지 않을 것')
+    ((rec.data.text ?? '').split('\n').find((l: string) => l.startsWith('# ')) ?? '# 잊지 않을 것')
       .slice(2)
       .trim(),
   )
 
   let showDiff = $state(false)
   let revisionDiffs = $derived(
-    showDiff ? revisions.map((revision) => ({ revision, lines: diffLines(revision.data.text, rec.data.text) })) : [],
+    showDiff
+      ? revisions.map((revision) => ({
+          revision,
+          lines: diffLines(revision.data.text ?? '', rec.data.text ?? ''),
+        }))
+      : [],
   )
 
-  function toggleDiff() {
+  function toggleDiff(): void {
     if (!journal.pinnedOpen) journal.pinnedOpen = true
     showDiff = !showDiff
   }
@@ -84,7 +89,8 @@
           aria-label="고정 노트"
           placeholder={PLACEHOLDER}
           value={rec.data.text}
-          oninput={(/** @type {Event & {currentTarget: HTMLTextAreaElement}} */ e) => journal.setPinned(e.currentTarget.value)}
+          oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) =>
+            journal.setPinned(e.currentTarget.value)}
           onblur={() => journal.flush()}
         ></textarea>
 

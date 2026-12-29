@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
   // 에너지 그래프 (`D14`·`D19`). **SVG로 직접 그린다** — 라인 3개에 차트 라이브러리를
   // 넣을 이유가 없다 (설계 취향 9항). 좌표 계산은 `series.js`의 순수 함수에 있고
   // 여기는 그리기와 손가락만 맡는다.
@@ -6,7 +6,7 @@
   // 탭하면 그날 이유가 뜨고, **같은 자리를 다시 탭하면 그날로 이동한다.** 이건 새
   // 기능이 아니라 이미 있는 날짜 이동의 조합이다 (설계 취향 1항).
 
-  import { dayLabel } from './date.js'
+  import { dayLabel } from './date.ts'
   import {
     WEEK,
     dayEnergy,
@@ -17,14 +17,19 @@
     spanDays,
     windowDates,
     windowLabel,
-  } from './series.js'
+  } from './series.ts'
+  import type { Line, Pad } from './series.ts'
+  import type { Journal } from './state.svelte.ts'
 
-  /** @type {{journal: import('./state.svelte.js').Journal, dims: readonly string[], ondate?: (date: string) => void}} */
-  let { journal, dims, ondate = (date) => journal.goTo(date) } = $props()
+  let {
+    journal,
+    dims,
+    ondate = (date: string) => journal.goTo(date),
+  }: { journal: Journal; dims: readonly string[]; ondate?: (date: string) => void } = $props()
 
   const HEIGHT = 170
   /** 왼쪽은 점수 눈금, 아래는 날짜 눈금이 산다. */
-  const PAD = { top: 10, right: 6, bottom: 20, left: 22 }
+  const PAD: Pad = { top: 10, right: 6, bottom: 20, left: 22 }
   /**
    * 창의 기본 길이이자 넓히는 걸음. **주 단위다** — 가로 눈금이 7일 간격이라 7의 배수가
    * 아니면 창을 넓힐 때마다 눈금이 통째로 밀려 같은 날이 다른 자리에 선다.
@@ -39,9 +44,8 @@
    * **여기서만 산다.** 한때 `Journal`로 올려 내려받기 범위로도 썼는데, 화면 다른
    * 곳의 상태가 푸터 버튼의 결과를 바꾸는 강결합이라 되돌렸다 (`S-2` 철회).
    *
-   * @type {number | null}
    */
-  let days = $state(/** @type {number | null} */ (STEP))
+  let days = $state<number | null>(STEP)
   /** 컨테이너 실측 폭. viewBox로 늘리면 점이 타원이 되고 손가락 좌표가 어긋난다. */
   let width = $state(0)
   /** 선택한 날짜. 같은 날짜를 다시 고르면 이동한다. */
@@ -52,7 +56,7 @@
   let dates = $derived(windowDates(bounds, journal.today, days))
   let series = $derived(lines(records, dims, dates))
   let view = $derived(plot(dates, series, { width, height: HEIGHT, pad: PAD }))
-  let empty = $derived(series.every((l) => l.points.length === 0))
+  let empty = $derived(series.every((l: Line) => l.points.length === 0))
   let atFullSpan = $derived(days === null || days >= spanDays(bounds, journal.today))
 
   /** 지금 보고 있는 날짜가 창 안에 있으면 세로 자를 세운다. */
@@ -83,8 +87,8 @@
 
   let rangeLabel = $derived(windowLabel(days, dates.length))
 
-  /** @param {string} date */
-  function select(date) {
+  /** @param date */
+  function select(date: string): void {
     if (picked === date) {
       // 두 번째 탭 = 그날로 이동. 이동하면 자는 거기로 옮겨가므로 선택은 놓아준다.
       picked = ''
@@ -98,10 +102,10 @@
    * 손가락 x를 가장 가까운 날짜로 스냅한다. 날짜마다 히트 영역을 두면 「전체」에서
    * 한 칸이 1px 아래로 내려가 아무것도 못 짚는다.
    *
-   * @param {PointerEvent} e
+   * @param e
    */
-  function dateAt(e) {
-    const rect = /** @type {HTMLElement} */ (e.currentTarget).getBoundingClientRect()
+  function dateAt(e: PointerEvent): string {
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
     const inner = Math.max(1, rect.width - PAD.left - PAD.right)
     const ratio = (e.clientX - rect.left - PAD.left) / inner
     const last = dates.length - 1
@@ -113,20 +117,19 @@
    * 선택이 된다** — 같은 칸에서 두 번 스크롤을 시작하면 두 번째가 이동으로 판정돼
    * 보고 있던 날짜가 바뀐다. 에너지 스트립이 `P-5`에서 겪은 것과 같은 자리다.
    *
-   * @type {{id: number, x: number, y: number} | null}
    */
-  let tap = null
+  let tap: { id: number; x: number; y: number } | null = null
   /** 손가락이 이만큼 넘게 움직였으면 탭이 아니라 스크롤이다. */
   const TAP_SLOP = 8
 
-  /** @param {PointerEvent} e */
-  function onDown(e) {
+  /** @param e */
+  function onDown(e: PointerEvent): void {
     if (!e.isPrimary) return
     tap = { id: e.pointerId, x: e.clientX, y: e.clientY }
   }
 
-  /** @param {PointerEvent} e */
-  function onUp(e) {
+  /** @param e */
+  function onUp(e: PointerEvent): void {
     if (!tap || tap.id !== e.pointerId) return
     const moved =
       Math.abs(e.clientX - tap.x) > TAP_SLOP || Math.abs(e.clientY - tap.y) > TAP_SLOP
@@ -134,17 +137,17 @@
     if (!moved) select(dateAt(e))
   }
 
-  /** 스크롤이 제스처를 가져가면 취소가 온다. **취소는 확정이 아니다.** @param {PointerEvent} e */
-  function onCancel(e) {
+  /** 스크롤이 제스처를 가져가면 취소가 온다. **취소는 확정이 아니다.** @param e */
+  function onCancel(e: PointerEvent): void {
     if (tap && tap.id === e.pointerId) tap = null
   }
 
   /**
    * 키보드로도 짚는다 — 데스크톱에서 마우스를 쓰지 않아도 되게.
    *
-   * @param {KeyboardEvent} e
+   * @param e
    */
-  function onKey(e) {
+  function onKey(e: KeyboardEvent): void {
     const last = dates.length - 1
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault()

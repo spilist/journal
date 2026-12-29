@@ -6,15 +6,20 @@
 // 실패는 **JSON 401**이다. HTML을 돌려주면 클라이언트가 "로그인 만료"와 구분하지
 // 못한다 (`F-4`).
 
-/** @typedef {{ACCESS_TEAM_DOMAIN: string, ACCESS_AUD: string, ALLOWED_EMAIL: string}} AccessEnv */
+export type AccessEnv = {
+  ACCESS_TEAM_DOMAIN: string
+  ACCESS_AUD: string
+  ALLOWED_EMAIL: string
+}
 
-/** @type {{at: number, keys: Map<string, CryptoKey>} | null} */
-let jwks = null
+type JwksCache = { at: number; keys: Map<string, CryptoKey> }
+
+let jwks: JwksCache | null = null
 
 const JWKS_TTL_MS = 60 * 60 * 1000
 
-/** @param {string} s */
-function b64urlToBytes(s) {
+/** @param s */
+function b64urlToBytes(s: string): Uint8Array {
   const b64 = s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')
   const raw = atob(b64)
   const out = new Uint8Array(raw.length)
@@ -22,21 +27,20 @@ function b64urlToBytes(s) {
   return out
 }
 
-/** @param {string} s */
-function b64urlToJson(s) {
+/** @param s */
+function b64urlToJson<T>(s: string): T {
   return JSON.parse(new TextDecoder().decode(b64urlToBytes(s)))
 }
 
 /**
- * @param {string} teamDomain
- * @returns {Promise<Map<string, CryptoKey>>}
+ * @param teamDomain
  */
-async function loadKeys(teamDomain) {
+async function loadKeys(teamDomain: string): Promise<Map<string, CryptoKey>> {
   if (jwks && Date.now() - jwks.at < JWKS_TTL_MS) return jwks.keys
   const res = await fetch(`https://${teamDomain}/cdn-cgi/access/certs`)
   if (!res.ok) throw new Error(`jwks ${res.status}`)
-  const body = /** @type {{keys: (JsonWebKey & {kid?: string})[]}} */ (await res.json())
-  const keys = new Map()
+  const body = (await res.json()) as { keys: (JsonWebKey & { kid?: string })[] }
+  const keys = new Map<string, CryptoKey>()
   for (const jwk of body.keys) {
     if (!jwk.kid) continue
     keys.set(
@@ -55,11 +59,13 @@ async function loadKeys(teamDomain) {
 }
 
 /**
- * @param {Request} request
- * @param {AccessEnv} env
- * @returns {Promise<{ok: true, email: string} | {ok: false, reason: string}>}
+ * @param request
+ * @param env
  */
-export async function verifyAccess(request, env) {
+export async function verifyAccess(
+  request: Request,
+  env: AccessEnv,
+): Promise<{ ok: true; email: string } | { ok: false; reason: string }> {
   const token =
     request.headers.get('Cf-Access-Jwt-Assertion') ??
     /CF_Authorization=([^;]+)/.exec(request.headers.get('Cookie') ?? '')?.[1]
@@ -68,10 +74,8 @@ export async function verifyAccess(request, env) {
   const parts = token.split('.')
   if (parts.length !== 3) return { ok: false, reason: 'malformed' }
 
-  /** @type {{kid?: string, alg?: string}} */
-  let header
-  /** @type {{aud?: string | string[], iss?: string, exp?: number, email?: string}} */
-  let payload
+  let header: { kid?: string; alg?: string }
+  let payload: { aud?: string | string[]; iss?: string; exp?: number; email?: string }
   try {
     header = b64urlToJson(parts[0])
     payload = b64urlToJson(parts[1])
@@ -86,7 +90,7 @@ export async function verifyAccess(request, env) {
   if (!key) return { ok: false, reason: 'unknown-kid' }
 
   const signed = new TextEncoder().encode(`${parts[0]}.${parts[1]}`)
-  let valid
+  let valid: boolean
   try {
     valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64urlToBytes(parts[2]), signed)
   } catch {

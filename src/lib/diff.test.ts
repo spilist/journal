@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { diffLines } from './diff.js'
+import { diffLines } from './diff.ts'
 
 test('줄 단위 diff가 추가·삭제·공통 줄을 구분한다', () => {
   assert.deepEqual(diffLines('첫 줄\n지어낸 옛 줄', '첫 줄\n지어낸 새 줄'), [

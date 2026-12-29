@@ -1,23 +1,25 @@
-<script>
+<script lang="ts">
   // import는 **미리보기를 먼저 낸다** (불변식 3). 해석 못 한 줄과 이미 내용이 있어
   // 건너뛸 것을 보여주고, 사용자가 확인해야 쓴다. 저널은 다시 못 쓴다.
   //
   // 이게 **마지막 복붙**이다.
 
-  import { autogrow } from './autogrow.js'
+  import { autogrow } from './autogrow.ts'
+  import type { Journal } from './state.svelte.ts'
 
-  /** @type {{journal: import('./state.svelte.js').Journal, onclose: (message?: string) => void, id?: string}} */
-  let { journal, onclose, id = 'import-panel' } = $props()
+  let {
+    journal,
+    onclose,
+    id = 'import-panel',
+  }: { journal: Journal; onclose: (message?: string) => void; id?: string } = $props()
 
   let text = $state('')
-  /** @type {ReturnType<import('./state.svelte.js').Journal['previewImport']> | null} */
-  let preview = $state(null)
+  let preview = $state<ReturnType<Journal['previewImport']> | null>(null)
   let busy = $state(false)
 
   const PLACEHOLDER = '# 26-03-01\n\n## 에너지\n- 인지: 8. ...'
 
-  /** @type {HTMLElement | undefined} */
-  let root = $state()
+  let root = $state<HTMLElement>()
 
   // 여는 버튼 바로 아래에 뜨지만, 긴 화면에서는 접힌 부분에 열릴 수 있다.
   $effect(() => {
@@ -27,9 +29,9 @@
     })
   })
 
-  /** @param {Event} e */
-  async function pickFile(e) {
-    const input = /** @type {HTMLInputElement} */ (e.currentTarget)
+  /** @param e */
+  async function pickFile(e: Event): Promise<void> {
+    const input = e.currentTarget as HTMLInputElement
     const file = input.files?.[0]
     if (!file) return
     text = await file.text()
@@ -38,7 +40,7 @@
 
   let error = $state('')
 
-  async function apply() {
+  async function apply(): Promise<void> {
     if (!preview) return
     busy = true
     error = ''

@@ -22,8 +22,8 @@ import { fileURLToPath } from 'node:url'
 
 const DIST = 'dist'
 
-/** @param {string} dir @returns {string[]} */
-function walk(dir) {
+/** @param dir */
+function walk(dir: string): string[] {
   return readdirSync(dir).sort().flatMap((name) => {
     const full = join(dir, name)
     return statSync(full).isDirectory() ? walk(full) : [full]
@@ -36,11 +36,10 @@ function walk(dir) {
  * 있어서, 문자열을 검사하는 게 아니라 **실제로 실행해** 확인한다
  * ([gen-sw.test.js](./gen-sw.test.js)).
  *
- * @param {string} version 캐시 이름
- * @param {string[]} assets 캐시할 경로
- * @returns {string}
+ * @param version 캐시 이름
+ * @param assets 캐시할 경로
  */
-export function serviceWorkerSource(version, assets) {
+export function serviceWorkerSource(version: string, assets: string[]): string {
   return `const CACHE = ${JSON.stringify(version)}
 // '/' 는 넣지 않는다 — Access 로그인 리다이렉트 하나로 install 전체가 깨진다.
 const ASSETS = ${JSON.stringify(assets)}

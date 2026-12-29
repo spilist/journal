@@ -7,45 +7,38 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { serviceWorkerSource } from './gen-sw.mjs'
+import { serviceWorkerSource } from './gen-sw.ts'
 
 const ASSETS = ['/index.html', '/assets/app-abc123.js', '/icon.svg']
 
 /** 최소한의 CacheStorage 대역. 생성 순서를 지킨다 — 브라우저가 그 순서로 훑는다. */
 function fakeCaches() {
-  /** @type {Map<string, Map<string, string>>} */
-  const store = new Map()
-  /** @param {any} req */
-  const url = (req) => (typeof req === 'string' ? req : new URL(req.url).pathname)
+  const store = new Map<string, Map<string, string>>()
+  const url = (req: any): string =>
+    typeof req === 'string' ? req : new URL(req.url).pathname
   return {
     _store: store,
-    /** @param {string} name */
-    async open(name) {
+    async open(name: string) {
       if (!store.has(name)) store.set(name, new Map())
-      const c = /** @type {Map<string, string>} */ (store.get(name))
+      const c = store.get(name) as Map<string, string>
       return {
-        /** @param {string} path */
-        async add(path) {
+        async add(path: string) {
           if (this._fail?.(path)) throw new TypeError('failed to fetch')
           c.set(path, `${name}:${path}`)
         },
-        /** @param {any} req @param {any} response */
-        async put(req, response) {
+        async put(req: any, response: any) {
           c.set(url(req), response)
         },
-        /** @type {((p: string) => boolean) | undefined} */
-        _fail: undefined,
+        _fail: undefined as ((p: string) => boolean) | undefined,
       }
     },
-    async keys() {
+    async keys(): Promise<string[]> {
       return [...store.keys()]
     },
-    /** @param {string} name */
-    async delete(name) {
+    async delete(name: string): Promise<boolean> {
       return store.delete(name)
     },
-    /** @param {any} req @param {{cacheName?: string}} [opts] */
-    async match(req, opts = {}) {
+    async match(req: any, opts: { cacheName?: string } = {}): Promise<any> {
       const path = url(req)
       if (opts.cacheName) return store.get(opts.cacheName)?.get(path)
       for (const c of store.values()) if (c.has(path)) return c.get(path)
@@ -57,14 +50,16 @@ function fakeCaches() {
 /**
  * 워커 소스를 돌리고 리스너를 잡아 돌려준다.
  *
- * @param {{caches: any, fetch: (req: any) => Promise<any>, failAdd?: (p: string) => boolean}} env
+ * @param env
  */
-function runWorker(env) {
-  /** @type {Record<string, (e: any) => void>} */
-  const on = {}
+function runWorker(env: {
+  caches: any
+  fetch: (req: any) => Promise<any>
+  failAdd?: (p: string) => boolean
+}) {
+  const on: Record<string, (e: any) => void> = {}
   const self = {
-    /** @param {string} type @param {(e: any) => void} fn */
-    addEventListener: (type, fn) => {
+    addEventListener: (type: string, fn: (e: any) => void) => {
       on[type] = fn
     },
     skipWaiting: async () => {
@@ -79,7 +74,7 @@ function runWorker(env) {
     claimCalls: 0,
   }
   const open = env.caches.open.bind(env.caches)
-  env.caches.open = async (/** @type {string} */ name) => {
+  env.caches.open = async (name: string) => {
     const c = await open(name)
     c._fail = env.failAdd
     return c
@@ -95,28 +90,25 @@ function runWorker(env) {
     URL,
   )
   return {
-    /** @param {(p: Promise<any>) => void} [hold] */
-    async install(hold) {
-      let waited
-      on.install({ waitUntil: (/** @type {Promise<any>} */ p) => (waited = p) })
+    async install(hold?: (p: Promise<any>) => void) {
+      let waited: Promise<any> | undefined
+      on.install({ waitUntil: (p: Promise<any>) => (waited = p) })
       await waited
-      hold?.(/** @type {any} */ (waited))
+      hold?.(waited as Promise<any>)
     },
     async activate() {
-      let waited
-      on.activate({ waitUntil: (/** @type {Promise<any>} */ p) => (waited = p) })
+      let waited: Promise<any> | undefined
+      on.activate({ waitUntil: (p: Promise<any>) => (waited = p) })
       await waited
     },
-    /** @param {string} path @param {string} [mode] */
-    async fetchEvent(path, mode = 'no-cors') {
-      let responded
-      /** @type {Promise<any>[]} */
-      const waits = []
+    async fetchEvent(path: string, mode = 'no-cors'): Promise<any> {
+      let responded: any
+      const waits: Promise<any>[] = []
       const req = { url: `https://journal.stdy.blog${path}`, method: 'GET', mode }
       on.fetch({
         request: req,
-        respondWith: (/** @type {any} */ r) => (responded = r),
-        waitUntil: (/** @type {Promise<any>} */ p) => waits.push(p),
+        respondWith: (r: any) => (responded = r),
+        waitUntil: (p: Promise<any>) => waits.push(p),
       })
       const response = responded === undefined ? undefined : await responded
       await Promise.all(waits)
@@ -131,7 +123,7 @@ function runWorker(env) {
   }
 }
 
-const netFail = async () => {
+const netFail = async (): Promise<never> => {
   throw new TypeError('offline')
 }
 
@@ -198,7 +190,7 @@ test('SPA fallback HTML을 존재하지 않는 자산 경로에 캐시하지 않
   const sw = runWorker({ caches, fetch: spaFallback })
   await sw.install()
 
-  const response = /** @type {any} */ (await sw.fetchEvent('/assets/missing.js'))
+  const response = (await sw.fetchEvent('/assets/missing.js'))
   assert.equal(response.body, '지어낸 앱 셸 HTML')
   assert.equal(
     await caches.match('/assets/missing.js', { cacheName: 'v-test' }),
@@ -226,10 +218,10 @@ test('온라인에서 되찾은 자산을 이번 캐시에 보관한다 — 부�
   const sw = runWorker({ caches, fetch: online, failAdd: (p) => p === '/assets/app-abc123.js' })
   await sw.install()
 
-  const first = /** @type {any} */ (await sw.fetchEvent('/assets/app-abc123.js'))
+  const first = (await sw.fetchEvent('/assets/app-abc123.js'))
   assert.equal(first.body, '온라인에서 받은 지어낸 자산')
   assert.equal(
-    /** @type {any} */ (await caches.match('/assets/app-abc123.js', { cacheName: 'v-test' }))?.body,
+    (await caches.match('/assets/app-abc123.js', { cacheName: 'v-test' }))?.body,
     '온라인에서 받은 지어낸 자산',
   )
 
@@ -238,7 +230,7 @@ test('온라인에서 되찾은 자산을 이번 캐시에 보관한다 — 부�
   }
   const offlineWorker = runWorker({ caches, fetch: offline })
   assert.equal(
-    /** @type {any} */ (await offlineWorker.fetchEvent('/assets/app-abc123.js'))?.body,
+    (await offlineWorker.fetchEvent('/assets/app-abc123.js'))?.body,
     '온라인에서 받은 지어낸 자산',
   )
 })
@@ -255,14 +247,14 @@ test('온라인에서 되찾은 navigation 셸을 이번 캐시에 보관한다'
   const sw = runWorker({ caches, fetch: online, failAdd: (p) => p === '/index.html' })
   await sw.install()
 
-  assert.equal((/** @type {any} */ (await sw.fetchEvent('/', 'navigate'))).body, '온라인에서 받은 지어낸 셸')
+  assert.equal(((await sw.fetchEvent('/', 'navigate'))).body, '온라인에서 받은 지어낸 셸')
   assert.equal(
-    /** @type {any} */ (await caches.match('/index.html', { cacheName: 'v-test' }))?.body,
+    (await caches.match('/index.html', { cacheName: 'v-test' }))?.body,
     '온라인에서 받은 지어낸 셸',
   )
 
   const offlineWorker = runWorker({ caches, fetch: netFail })
-  assert.equal((/** @type {any} */ (await offlineWorker.fetchEvent('/', 'navigate'))).body, '온라인에서 받은 지어낸 셸')
+  assert.equal(((await offlineWorker.fetchEvent('/', 'navigate'))).body, '온라인에서 받은 지어낸 셸')
 })
 
 test('Access 로그인 redirect 응답은 앱 셸로 캐시하지 않는다', async () => {
@@ -279,7 +271,7 @@ test('Access 로그인 redirect 응답은 앱 셸로 캐시하지 않는다', as
   const sw = runWorker({ caches, fetch: login, failAdd: (p) => p === '/index.html' })
   await sw.install()
 
-  assert.equal((/** @type {any} */ (await sw.fetchEvent('/', 'navigate'))).body, '지어낸 로그인 HTML')
+  assert.equal(((await sw.fetchEvent('/', 'navigate'))).body, '지어낸 로그인 HTML')
   assert.equal(await caches.match('/index.html', { cacheName: 'v-test' }), undefined)
 
   const offlineWorker = runWorker({ caches, fetch: netFail })

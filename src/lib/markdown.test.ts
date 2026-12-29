@@ -12,7 +12,7 @@ import {
   assembleEnergyLine,
   parse,
   parseEnergyLine,
-} from './markdown.js'
+} from './markdown.ts'
 
 const FIXTURE = `# 올해 잊지 않을 것
 
@@ -122,7 +122,7 @@ test('11 이상은 점수가 아니라 이유의 일부다', () => {
 
 test('이유 끝의 공백도 사용자 글자라 보존된다', () => {
   const line = '- 육체: 5. 목이 좀 칼칼하다. '
-  assert.equal(assembleEnergyLine(/** @type {any} */ (parseEnergyLine(line))), line)
+  assert.equal(assembleEnergyLine(parseEnergyLine(line)!), line)
 })
 
 test('형식을 벗어난 에너지 줄은 던지지 않고 unparsed에 원문으로 모인다 (AC-4)', () => {
