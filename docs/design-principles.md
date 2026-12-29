@@ -1,9 +1,9 @@
 # journal.stdy.blog 디자인 원칙
 
 > 상태: 2026-08-05 외부 출처를 이 리포의 결정과 통합한 파생 UI 해석.
-> 구현 계약은 [`spec-first-slice.md`](./spec-first-slice.md), 순서는
-> [`ui-improvement-plan.md`](./ui-improvement-plan.md), 제품 판단은
-> [`charness-artifacts/ideation/2026-07-26-concept-ideation.md`](../charness-artifacts/ideation/2026-07-26-concept-ideation.md)에 둔다.
+> 구현 계약은 [`spec-first-slice.md`](./spec-first-slice.md), 사람 확인은
+> [`operator-acceptance.md`](./operator-acceptance.md), 제품 판단은
+> [`ideation.md`](./ideation.md)에 둔다.
 > 이 문서는 [운영 원칙](./operating-principles.md)·아이데이션·구현 계약보다 높은
 > 권위를 갖지 않는다.
 
@@ -154,10 +154,9 @@ CSS selector는 pointcut처럼, cascade는 weaving처럼 작동한다. 전역 �
 
 ## 출처
 
-원문과 직접 연관 문서는 다음 gather 자산에 보존했다.
+이 문서는 다음 원문을 이 리포의 결정과 통합한 파생 해석이다. 원문 보존본은 리포에
+두지 않는다.
 
-- [Declarative design and design runtime](../charness-artifacts/gather/2026-08-05-g15e-declarative-design-runtime.md)
-- [AOP and CSS](../charness-artifacts/gather/2026-08-05-g15e-aop-css.md)
-- [Design in the AI era](../charness-artifacts/gather/2026-08-05-g15e-design-ai-era.md)
-- [직접 연관 문서 묶음](../charness-artifacts/gather/2026-08-05-g15e-design-related.md)
-- [출처 재사용·무결성 기록](../charness-artifacts/gather/2026-08-05-g15e-design-sources.md)
+- [Declarative design and design runtime](https://wiki.g15e.com/pages/Declarative%20design%20and%20design%20runtime.md)
+- [AOP and CSS](https://wiki.g15e.com/pages/AOP%20and%20CSS.md)
+- [Design in the AI era](https://wiki.g15e.com/pages/Design%20in%20the%20AI%20era.md)

@@ -76,7 +76,7 @@ test('실제 문서 모양에서 오탐이 없다', () => {
     '',
     '계약은 [spec](./spec-first-slice.md) `## S2` 절이다.',
     '- [형제 리포 AGENTS.md](../sibling-repo/AGENTS.md)의 15항',
-    '- [아이데이션](./charness-artifacts/ideation/)',
+    '- [아이데이션](./docs/ideation.md)',
     '',
     '```js',
     "const x = arr[0](1)",

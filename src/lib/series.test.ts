@@ -21,7 +21,7 @@ import type { Bounds } from './series.ts'
 const DIMS = ['인지', '정서', '육체']
 
 /**
- * 본문은 **지어낸 문장**이다 (AGENTS.md `사용자 데이터를 다룰 때`).
+ * 본문은 **지어낸 문장**이다 (docs/operating-principles.md `사적 데이터`).
  *
  * @param date
  * @param dim
@@ -379,7 +379,7 @@ test('양 끝 눈금은 안쪽으로 붙인다 — 가운데 정렬하면 잘린
 })
 
 /**
- * 본문은 **지어낸 문장**이다 (AGENTS.md `사용자 데이터를 다룰 때`).
+ * 본문은 **지어낸 문장**이다 (docs/operating-principles.md `사적 데이터`).
  *
  * @param date
  * @param text

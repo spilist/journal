@@ -7,6 +7,3 @@ dist/
 .dev.vars.*
 !.dev.vars.example
 .wrangler/
-
-# 스킬이 남기는 실행 산출물. 리포 상태가 아니다.
-.charness/

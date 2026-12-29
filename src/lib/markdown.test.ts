@@ -1,5 +1,5 @@
 // 픽스처는 **지어낸 문장**이다. `references/sample.md`의 본문을 복사하지 않는다
-// (AGENTS.md `사용자 데이터를 다룰 때`). 형식만 같으면 계약은 똑같이 검증된다.
+// (docs/operating-principles.md `사적 데이터`). 형식만 같으면 계약은 똑같이 검증된다.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

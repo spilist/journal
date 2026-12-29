@@ -5,7 +5,7 @@
 
 | 알고 싶은 것 | 정본 |
 |---|---|
-| 제품 범위·개념 모델·결정 `D1` 이후 | [아이데이션](../charness-artifacts/ideation/2026-07-26-concept-ideation.md) |
+| 제품 범위·개념 모델·결정 `D1` 이후 | [아이데이션](./ideation.md) |
 | 스키마·동기화 프로토콜·수용 기준 | [구현 계약](./spec-first-slice.md) |
 | UI 원칙과 그 근거 | [디자인 원칙](./design-principles.md) |
 | 우선순위와 미룬 것 | [로드맵](./roadmap.md) |

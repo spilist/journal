@@ -1,6 +1,6 @@
 # Roadmap
 
-결정의 정본은 [아이데이션](../charness-artifacts/ideation/2026-07-26-concept-ideation.md),
+결정의 정본은 [아이데이션](./ideation.md),
 구현 계약의 정본은 [spec-first-slice.md](./spec-first-slice.md)다. 이 문서는 **순서와
 우선순위만** 말한다. 현재 상태와 막힌 지점은 [인수인계](./handoff.md)가 소유한다.
 

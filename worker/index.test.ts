@@ -1,7 +1,7 @@
 // 워커의 D1 경계. **여기 있는 것 중 둘은 실제로 났던 결함이다** — 이길 때도 덮인 값을
 // 실어 보내야 하는 것(`SC-6`)과, 레코드당 쿼리가 둘이라 호출당 상한에 걸리는 것.
 //
-// 본문은 **지어낸 문장**이다 (AGENTS.md `사용자 데이터를 다룰 때`).
+// 본문은 **지어낸 문장**이다 (docs/operating-principles.md `사적 데이터`).
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

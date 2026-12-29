@@ -4,7 +4,7 @@
 전부의 계약이다 — S2는 아래 `## S2 — 에너지 그래프`에 있다.
 
 정본 개념 모델은
-[아이데이션 기록](../charness-artifacts/ideation/2026-07-26-concept-ideation.md)이고,
+[아이데이션 기록](./ideation.md)이고,
 이 문서는 그 결정들(`D1`~)을 **구현이 바로 착수할 수 있는 계약**으로 고정한 것이다.
 구현 중 사실이 바뀌면 **이 문서를 고친다.**
 
@@ -528,7 +528,7 @@ CREATE TABLE revision (                  -- D11: 하루 1개. 키가 곧 제약�
 ## Canonical Artifact
 
 구현 중 정본은 **이 문서**다. 개념적 근거가 필요하면
-[아이데이션 기록](../charness-artifacts/ideation/2026-07-26-concept-ideation.md)을 본다.
+[아이데이션 기록](./ideation.md)을 본다.
 
 ## First Implementation Slice
 

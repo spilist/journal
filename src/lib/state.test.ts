@@ -1,7 +1,7 @@
 // `state.svelte.ts`의 동기화 경로. **여기 있는 케이스는 전부 실제로 났던 결함이다** —
 // 2026-08-03 하루에 자초한 넷 중 셋이 이 파일에서 났고, 그때 이 테스트가 없었다.
 //
-// 본문은 **지어낸 문장**이다 (AGENTS.md `사용자 데이터를 다룰 때`).
+// 본문은 **지어낸 문장**이다 (docs/operating-principles.md `사적 데이터`).
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
