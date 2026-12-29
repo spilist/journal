@@ -5,6 +5,7 @@ src/lib/Graph.svelte
 src/lib/ImportPanel.svelte
 src/lib/LogBlock.svelte
 src/lib/Pinned.svelte
+src/lib/SearchPanel.svelte
 src/lib/autogrow.ts
 src/lib/sync.ts
 src/main.ts

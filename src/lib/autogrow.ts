@@ -19,6 +19,11 @@ export const autogrow: Action<HTMLTextAreaElement, unknown> = (node, value) => {
   resize()
   document.fonts?.ready?.then(resize)
 
+  // 검색처럼 숨겨진 뒤 값이 바뀌면 scrollHeight가 0이 된다. 다시 보일 때
+  // ResizeObserver가 크기를 알려주므로 그때 재면 원래 높이로 돌아온다.
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize)
+  observer?.observe(node)
+
   node.addEventListener('input', resize)
 
   return {
@@ -29,6 +34,7 @@ export const autogrow: Action<HTMLTextAreaElement, unknown> = (node, value) => {
       queueMicrotask(resize)
     },
     destroy() {
+      observer?.disconnect()
       node.removeEventListener('input', resize)
     },
   }

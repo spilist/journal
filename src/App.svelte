@@ -2,14 +2,17 @@
   // 화면 하나. 날짜 이동 · 고정 블록 · 에너지 · 어제 · 오늘.
   // 그래프는 에너지 블록 안에 접혀 있다 (`P-7`).
 
+  import { tick } from 'svelte'
   import Conflicts from './lib/Conflicts.svelte'
   import Energy from './lib/Energy.svelte'
   import ImportPanel from './lib/ImportPanel.svelte'
   import LogBlock from './lib/LogBlock.svelte'
   import Pinned from './lib/Pinned.svelte'
+  import SearchPanel from './lib/SearchPanel.svelte'
   import { addDays, dayLabel, isCalendarDate, kstDate, kstTime, kstTimestamp } from './lib/date.ts'
   import { DIMS, LOG_KINDS } from './lib/markdown.ts'
   import { Journal } from './lib/state.svelte.ts'
+  import type { SearchHit } from './lib/search.ts'
 
   const journal = new Journal()
 
@@ -23,6 +26,12 @@
   }
 
   let showImport = $state(false)
+  let showSearch = $state(false)
+  // 한 번 연 검색 패널은 숨겨서 살려둔다. 질의·결과·스크롤이 그대로 남는다.
+  let searchOpened = $state(false)
+  let searchQuery = $state('')
+  let searchButton: HTMLButtonElement | undefined
+  let searchReturnY = 0
   let toast = $state('')
 
   /** @param date @param mode */
@@ -36,6 +45,7 @@
 
   /** @param date */
   function goTo(date: string): void {
+    showSearch = false
     const before = journal.date
     journal.goTo(date)
     if (journal.date !== before) updateDateUrl(journal.date)
@@ -53,6 +63,7 @@
   }
 
   function restoreDateFromUrl(): void {
+    showSearch = false
     const url = new URL(location.href)
     const value = url.searchParams.get(DATE_PARAM)
     const date = value && isCalendarDate(value) ? value : journal.today
@@ -61,6 +72,37 @@
       url.searchParams.delete(DATE_PARAM)
       history.replaceState(null, '', url)
     }
+  }
+
+  function closeSearch(restoreScroll = true): void {
+    const wasOpen = showSearch
+    showSearch = false
+    tick().then(() => {
+      searchButton?.focus({ preventScroll: true })
+      if (restoreScroll && wasOpen) window.scrollTo({ top: searchReturnY })
+    })
+  }
+
+  async function toggleSearch(): Promise<void> {
+    if (showSearch) {
+      closeSearch()
+      return
+    }
+    if (!journal.loaded) await journal.load()
+    // 디바운스 중인 글자도 검색 대상이다. export·날짜 이동과 같은 경계다.
+    journal.flush()
+    searchReturnY = window.scrollY
+    searchOpened = true
+    showSearch = true
+  }
+
+  async function selectSearchHit(hit: SearchHit): Promise<void> {
+    closeSearch(false)
+    if (hit.date) goTo(hit.date)
+    else journal.pinnedOpen = true
+    await tick()
+    // 결과 목록 아래쪽에서 눌러도 선택한 날의 첫 화면부터 읽는다.
+    window.scrollTo({ top: 0 })
   }
 
   $effect(() => {
@@ -210,6 +252,18 @@
                   넓어지며 옆 버튼을 밀어 오터치가 난다. -->
       <span class="count">{dirty > 0 ? dirty : ''}</span>
     </button>
+    <button
+      bind:this={searchButton}
+      type="button"
+      class="ghost"
+      class:open={showSearch}
+      aria-expanded={showSearch}
+      aria-controls="search-panel"
+      title="저널 본문에서 찾기"
+      onclick={toggleSearch}
+    >
+      찾기
+    </button>
     <!-- 날짜 줄이 아니라 여기 산다. 날짜 줄에 두면 나타났다 사라질 때마다 `›` 가
          밀려 오터치가 났다. 여기서는 앞의 「올리기」가 자리를 지키므로 숨겨도 안 밀린다. -->
     {#if journal.date !== journal.today}
@@ -264,78 +318,91 @@
     </p>
   {/if}
 
-  <Pinned {journal} />
-
-  {#if journal.loaded}
-    {@const ev = journal.event()}
-    <!-- 날짜 단위 한 줄 기록 (`D24`). 길어지면 로그와 겹치므로 `textarea`가 아니라
-         한 줄 입력으로 짧게 강제한다 — 짧게 가는 걸 입력 칸이 인지적으로 지원한다. -->
-    <section class="block event">
-      <div class="head">
-        <h2>이벤트</h2>
-        {#if ev.updatedAt}
-          <span
-            class="at"
-            aria-label={`마지막 수정 시각: ${kstTimestamp(ev.updatedAt)}`}
-            title={`마지막 수정 시각: ${kstTimestamp(ev.updatedAt)}`}
-          >
-            {kstDate(ev.updatedAt) === journal.date ? '' : `${kstDate(ev.updatedAt)} `}{kstTime(
-              ev.updatedAt,
-            )}
-          </span>
-        {/if}
-      </div>
-      <input
-        type="text"
-        aria-label="이벤트 기록"
-        placeholder="산책 · 배포 · 아픔 · 여행"
-        autocomplete="off"
-        value={ev.data.text}
-        oninput={(e: Event & { currentTarget: HTMLInputElement }) =>
-          journal.setEvent(e.currentTarget.value)}
-        onblur={() => journal.flush()}
+  {#if searchOpened}
+    <div hidden={!showSearch}>
+      <SearchPanel
+        {journal}
+        bind:query={searchQuery}
+        visible={showSearch}
+        onselect={selectSearchHit}
+        onclose={closeSearch}
       />
-      <Conflicts {journal} target={ev.key} />
-    </section>
-    <Energy {journal} dims={DIMS} ondate={goTo} />
-    {#each LOG_KINDS as kind (kind)}
-      <LogBlock {journal} {kind} />
-    {/each}
+    </div>
   {/if}
+  <div hidden={showSearch}>
+    <Pinned {journal} />
 
-  <footer>
-    <button type="button" onclick={() => copy(journal.exportDay(), '하루치를 복사했습니다')} title="현재 날짜의 하루치를 복사">
-      하루치 복사
-    </button>
-    <button type="button" onclick={copyMonth} title={`${Number(journal.date.slice(5, 7))}월의 고정 노트와 기록을 복사`}>
-      {Number(journal.date.slice(5, 7))}월 복사
-    </button>
-    <button type="button" class="ghost" onclick={download} title="전체 저널을 마크다운 파일로 내려받기">전체 내려받기</button>
-    <button
-      type="button"
-      class="ghost"
-      class:open={showImport}
-      aria-expanded={showImport}
-      aria-controls="import-panel"
-      title={showImport ? '가져오기 닫기' : '마크다운 가져오기 열기'}
-      onclick={() => (showImport = !showImport)}
-    >
-      {showImport ? '가져오기 닫기' : '가져오기'}
-    </button>
-  </footer>
+    {#if journal.loaded}
+      {@const ev = journal.event()}
+      <!-- 날짜 단위 한 줄 기록 (`D24`). 길어지면 로그와 겹치므로 `textarea`가 아니라
+           한 줄 입력으로 짧게 강제한다 — 짧게 가는 걸 입력 칸이 인지적으로 지원한다. -->
+      <section class="block event">
+        <div class="head">
+          <h2>이벤트</h2>
+          {#if ev.updatedAt}
+            <span
+              class="at"
+              aria-label={`마지막 수정 시각: ${kstTimestamp(ev.updatedAt)}`}
+              title={`마지막 수정 시각: ${kstTimestamp(ev.updatedAt)}`}
+            >
+              {kstDate(ev.updatedAt) === journal.date ? '' : `${kstDate(ev.updatedAt)} `}{kstTime(
+                ev.updatedAt,
+              )}
+            </span>
+          {/if}
+        </div>
+        <input
+          type="text"
+          aria-label="이벤트 기록"
+          placeholder="산책 · 배포 · 아픔 · 여행"
+          autocomplete="off"
+          value={ev.data.text}
+          oninput={(e: Event & { currentTarget: HTMLInputElement }) =>
+            journal.setEvent(e.currentTarget.value)}
+          onblur={() => journal.flush()}
+        />
+        <Conflicts {journal} target={ev.key} />
+      </section>
+      <Energy {journal} dims={DIMS} ondate={goTo} />
+      {#each LOG_KINDS as kind (kind)}
+        <LogBlock {journal} {kind} />
+      {/each}
+    {/if}
 
-  {#if showImport}
-    <!-- 여는 버튼 바로 아래에 뜬다. 위쪽에 삽입하면 폰에서 몇 화면 위에 열려
-         아무 반응이 없는 것처럼 보인다. -->
-    <ImportPanel
-      {journal}
-      id="import-panel"
-      onclose={(message) => {
-        showImport = false
-        if (message) say(message)
-      }}
-    />
-  {/if}
+    <footer>
+      <button type="button" onclick={() => copy(journal.exportDay(), '하루치를 복사했습니다')} title="현재 날짜의 하루치를 복사">
+        하루치 복사
+      </button>
+      <button type="button" onclick={copyMonth} title={`${Number(journal.date.slice(5, 7))}월의 고정 노트와 기록을 복사`}>
+        {Number(journal.date.slice(5, 7))}월 복사
+      </button>
+      <button type="button" class="ghost" onclick={download} title="전체 저널을 마크다운 파일로 내려받기">전체 내려받기</button>
+      <button
+        type="button"
+        class="ghost"
+        class:open={showImport}
+        aria-expanded={showImport}
+        aria-controls="import-panel"
+        title={showImport ? '가져오기 닫기' : '마크다운 가져오기 열기'}
+        onclick={() => (showImport = !showImport)}
+      >
+        {showImport ? '가져오기 닫기' : '가져오기'}
+      </button>
+    </footer>
+
+    {#if showImport}
+      <!-- 여는 버튼 바로 아래에 뜬다. 위쪽에 삽입하면 폰에서 몇 화면 위에 열려
+           아무 반응이 없는 것처럼 보인다. -->
+      <ImportPanel
+        {journal}
+        id="import-panel"
+        onclose={(message) => {
+          showImport = false
+          if (message) say(message)
+        }}
+      />
+    {/if}
+  </div>
 </main>
 
 {#if toast}
@@ -407,7 +474,8 @@
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
-  .sync button.has {
+  .sync button.has,
+  .sync button.open {
     border-color: var(--accent);
     color: var(--accent);
     font-weight: 700;
