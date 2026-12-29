@@ -39,16 +39,9 @@
 
 ## 현재 상태
 
-**S1·S2 배포됨 (2026-07-26) — https://journal.stdy.blog**
-
-**품질 개선 슬라이스도 배포됨 (2026-08-05).** 월치 복사·날짜 URL·변경 내역 diff와
-접근성·동시성·오프라인 복구, Access/Worker 입력 경계, 서비스워커 캐시 경계 방어가
-배포본에 반영됐다. 온라인 복귀 때 다른 탭의 로컬 판본을 먼저 읽는 동기화 경계도
-반영됐다. 배포 Version ID는 `b3cdc37b-e12b-4b7b-adfa-091fdeb2920c`다.
-
-허용 이메일 하나만 Cloudflare Access를 통과한다. 남은 일은 **사람만 할 수 있는 수용
-확인**([운영자 인수](./docs/operator-acceptance.md))이다 — 순서는
-[로드맵](./docs/roadmap.md)에 있다.
+한국어로 쓰는 개인용 저널 앱이다. 관리자의 운영 인스턴스는
+https://journal.stdy.blog 이고, 허용된 계정 하나만 Cloudflare Access를 통과한다.
+기능과 문서는 실제 사용에 맞춰 바뀔 수 있다.
 
 | 있는 것 | 없는 것 |
 |---|---|
@@ -61,8 +54,11 @@
 
 ## 로컬에서 돌리기
 
+Node `^22.19.0 || >=24`가 필요하다(리포의 `.nvmrc`는 `24`). lockfile 그대로
+설치하려면 `npm ci`를 쓴다.
+
 ```bash
-npm install
+npm ci
 npm run dev          # http://localhost:5173 — vite만 뜬다
 ```
 
@@ -76,7 +72,7 @@ D1은 동기화 대상이라, 서버가 없어도 쓰기·읽기·내려받기�
 | 하루치·월치 복사 · 전체 내려받기 · 가져오기 | **된다** | — |
 | `npm run gate` (`test`·`reach`·`lint`·`check`·`build`) | **된다** | — |
 | 「올리기」 · 자동 pull (`/api/*`) | **안 된다** | 배포본 |
-| `npm run deploy` · `npm run db:schema` | 안 된다 | Cloudflare 계정 · D1 · `.env` |
+| `npm run deploy` · `npm run db:schema` | 안 된다 | Cloudflare 계정 · D1 · Access — [self-hosting.md](./docs/self-hosting.md) |
 
 개발 서버에는 `/api/*`가 없어서 [sync.js](./src/lib/sync.js)가 응답을 로그인 리다이렉트로
 읽고 **「로그인이 만료됐습니다」 배너**를 띄운다. **로컬 개발의 정상 상태이고, 배너가 떠
@@ -93,6 +89,9 @@ npm run deploy       # 빌드 + Cloudflare 업로드
 
 **런타임 의존성 0개.** 에너지 그래프도 SVG로 직접 그렸다 (S2).
 
+자기 Cloudflare 계정에 세우려면 [독립 인스턴스 만들기](./docs/self-hosting.md)를
+따른다. API 토큰을 쓰는 경우에만 [.env.example](./.env.example)을 `.env`로 복사한다.
+
 기여의 경계는 [CONTRIBUTING.md](./CONTRIBUTING.md)에 있다. 라이선스는
 [MIT](./LICENSE)다.
 
@@ -104,6 +103,7 @@ npm run deploy       # 빌드 + Cloudflare 업로드
 | [docs/spec-first-slice.md](./docs/spec-first-slice.md) | **구현 정본.** 스키마·프로토콜·수용 기준 |
 | [docs/roadmap.md](./docs/roadmap.md) | 우선순위와 순서 |
 | [docs/handoff.md](./docs/handoff.md) | 다음 세션이 먼저 읽을 것 |
-| [docs/operator-acceptance.md](./docs/operator-acceptance.md) | 운영자 인수 + 수용 확인 |
+| [docs/self-hosting.md](./docs/self-hosting.md) | 독립 인스턴스 배포 절차 |
+| [docs/operator-acceptance.md](./docs/operator-acceptance.md) | 사람이 하는 수용 확인 |
 | [아이데이션 기록](./charness-artifacts/ideation/2026-07-26-concept-ideation.md) | 결정 `D1` 이후 전부와 그 근거 |
 | [CONTRIBUTING.md](./CONTRIBUTING.md) | 무엇을 받고 무엇을 안 받는지 |

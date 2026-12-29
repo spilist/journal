@@ -5,7 +5,7 @@ labels: bug
 ---
 
 > **저널 본문을 붙이지 마세요.** 이 리포는 공개돼 있습니다. 형식만 보여주면 충분하고,
-> 필요하면 [references/sample.md](https://github.com/spilist/journal.stdy.blog/blob/main/references/sample.md)의 지어낸 예시를 쓰세요.
+> 필요하면 [references/sample.md](https://github.com/spilist/journal/blob/main/references/sample.md)의 지어낸 예시를 쓰세요.
 
 ## 무엇이 일어나나
 

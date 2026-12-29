@@ -9,14 +9,17 @@
 
 ## 시작하기
 
+Node `^22.19.0 || >=24`가 필요하다(리포의 `.nvmrc`는 `24`).
+
 ```bash
-npm install
+npm ci
 npm run dev     # Cloudflare 계정 불필요
 npm run gate    # 보내기 전에
 ```
 
 계정 없이 어디까지 되는지는 [README의 「로컬에서 돌리기」](./README.md)에 표로 있다.
-요약하면 **동기화(`/api/*`)만 안 되고 나머지는 다 된다.**
+요약하면 **동기화(`/api/*`)만 안 되고 나머지는 다 된다.** 자기 인스턴스를 세우는
+절차는 [독립 인스턴스 만들기](./docs/self-hosting.md)에 있다.
 
 ## 반가운 기여
 
@@ -66,6 +69,7 @@ npm run gate    # 보내기 전에
 
 - **`npm run gate`를 통과시킬 것** (`test` → `reach` → `lint` → `check` → `build`).
   계정 없이 돈다.
+- **의존성을 바꿨으면 `npm audit`도 볼 것.** 런타임 의존성은 0개로 유지한다.
 - **새 프로덕션 파일에는 테스트가 붙어야 한다.** `reach`가 「테스트가 로드하지 않는
   파일」 목록이 늘어나면 실패시킨다. 순수 함수는 그냥 붙이면 되고, `state.svelte.js`처럼
   룬을 쓰는 파일은 [하네스](./src/lib/state.harness.js)가 이미 있다.

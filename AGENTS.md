@@ -89,8 +89,9 @@ journal.stdy.blog에서 에이전트가 지켜야 할 운영 계약.
 1. **오프라인이 기본이다.** 로컬 저장소가 **작업 정본**이고 D1은 동기화 대상이다.
    네트워크 없이 앱이 완전히 동작해야 한다. "온라인일 때만 되는 기능"은 동기화 자체
    말고는 없어야 한다. (사용자 결정 2026-07-26)
-2. **동기화는 사람이 누른다.** 상시 자동 동기화를 넣지 않는다 — **명령형 버튼만
-   허용한다.** 미동기화 상태를 **보이게** 하는 건 자동화가 아니므로 허용된다.
+2. **push는 사람이 누른다.** 상시 자동 push를 넣지 않는다 — **push는 명령형 버튼만
+   허용한다.** 비파괴적인 pull은 앱 로드·복귀·온라인 전환에서 자동으로 해도 된다.
+   미동기화 상태를 **보이게** 하는 것도 자동화가 아니므로 허용된다.
 3. **사용자가 쓴 글자를 잃지 않는다.** 동기화 충돌에서 진 쪽도 버리지 않고 `conflict`
    사본으로 남긴다. 파싱이 실패해도 원문은 그대로 둔다. **저널은 다시 못 쓴다.**
 4. **앱에 LLM을 넣지 않는다.** 저널 작성은 그 자체가 목적인 행위다 — AI가 문장을
@@ -124,7 +125,8 @@ journal.stdy.blog에서 에이전트가 지켜야 할 운영 계약.
   대신 **여기에 실제 기록을 다시 넣지 않는다** — 이 파일은 공개된다.
 - 로그·에러 리포트·커밋 메시지·이슈에 저널 본문이 새지 않게 한다.
 - 테스트 픽스처는 **지어낸 문장**을 쓴다.
-- `.env`는 `~/stdy.blog/.env`에서 복사한 것이고 `.gitignore`에 있다. **열지 않는다.**
+- `.env`는 `.env.example`에서 만드는 untracked 파일이고 `.gitignore`에 있다.
+  **열지 않는다.** 독립 인스턴스 절차는 `docs/self-hosting.md`에 있다.
 
 ## 스택
 
@@ -139,7 +141,7 @@ journal.stdy.blog에서 에이전트가 지켜야 할 운영 계약.
 | 테스트 | `npm test`. 순수 함수(파서·조립·동기화 병합·그래프)와 워커 경계를 Node 테스트로 검증한다 |
 | 배포 | Cloudflare Workers + `wrangler deploy`, 정적 자산은 `assets` |
 | 도메인 | **`journal.stdy.blog`** 커스텀 도메인. `workers_dev: false` |
-| DB | D1. `~/stdy.blog`에 같은 계정 선례(`stdy-blog-db`)가 있다 |
+| DB | D1. 스키마는 `worker/schema.sql`이고 독립 인스턴스 절차는 `docs/self-hosting.md`에 있다 |
 | 의존성 | **최소.** 런타임 의존성은 **0개**이고 그 상태를 유지한다 |
 
 ## 핵심 메모리 표면
@@ -149,9 +151,10 @@ journal.stdy.blog에서 에이전트가 지켜야 할 운영 계약.
 | [docs/handoff.md](./docs/handoff.md) | **세션 시작 시 여기부터.** 픽업 트리거와 막힌 지점 |
 | [docs/spec-first-slice.md](./docs/spec-first-slice.md) | **구현 정본.** 스키마·동기화 프로토콜·수용 기준 |
 | [docs/roadmap.md](./docs/roadmap.md) | 우선순위와 순서. 결정을 재선언하지 않는다 |
-| [docs/operator-acceptance.md](./docs/operator-acceptance.md) | 운영자 인수. **사람만 할 수 있는 수용 확인이 여기 있다** |
+| [docs/self-hosting.md](./docs/self-hosting.md) | 독립 인스턴스 배포 절차. 외부인이 자기 Cloudflare에 세우는 길 |
 | [charness-artifacts/ideation/](./charness-artifacts/ideation/) | 결정·전제의 **정본**. 설계 얘기 전에 읽을 것 |
 | [2026-07-26-concept-ideation.md](./charness-artifacts/ideation/2026-07-26-concept-ideation.md) | 현재 개념 모델과 결정 `D1` 이후 전부. **범위를 여기 다시 적지 않는다** — 결정이 늘면 이 표가 먼저 낡는다 |
+| [docs/operator-acceptance.md](./docs/operator-acceptance.md) | **사람만 할 수 있는 수용 확인.** 독립 배포 절차는 self-hosting으로 분리했다 |
 | [references/sample.md](./references/sample.md) | **정본 형식의 단일 출처.** 파서·export 계약이 여기서 나온다. 지어낸 예시다 |
 | [CONTRIBUTING.md](./CONTRIBUTING.md) | 외부 기여의 경계. 무엇을 받고 무엇을 안 받는지 |
 
@@ -171,10 +174,9 @@ journal.stdy.blog에서 에이전트가 지켜야 할 운영 계약.
 - **Never commit journal content.** No exported journal data, database dumps, or
   fixtures containing real entries. `references/sample.md` is a **fabricated**
   format example, not an exception to this rule.
-- The GitHub remote (`origin`) is **being opened to the public** (decided
-  2026-08-03; the flip happens after the history rewrite). Every commit is one
-  `push` away from being world-readable and permanently indexable. Treat that as
-  the reason the rule above is strict, not as a reason to relax it.
+- The GitHub remote (`origin`) is **public** (`spilist/journal`). Every commit
+  is world-readable and permanently indexable as soon as it is pushed. Treat that
+  as the reason the rule above is strict, not as a reason to relax it.
 
 ## Subagent Delegation
 
@@ -208,6 +210,8 @@ overkill.
 At session start, a pickup follows docs/handoff.md `## Workflow Trigger`; otherwise choose the durable workflow directly from installed skill metadata and model judgment. If hidden support/integration availability is unclear, run the read-only `charness catalog list --repo-root <repo> --summary` inventory. Treat its facts only as inventory; if the command returns nonzero, report the command failure. When a request names an external URL or source, use `gather` before deciding; validation closeout or operator-reading tests go through `quality`.
 
 The SessionStart hook may inject this context when installed; this block is the fallback when it is absent.
+
+External agents do not need `charness`, `gather`, or any private skill to contribute. The public path is `CONTRIBUTING.md` + `npm run gate`; if a support command is unavailable, follow this file directly and report the missing tool instead of inventing a substitute workflow.
 
 ## 마크다운 링크 규약
 

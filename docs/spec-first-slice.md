@@ -262,7 +262,8 @@ CREATE TABLE revision (                  -- D11: 하루 1개. 키가 곧 제약�
 
 - Cloudflare Access가 `journal.stdy.blog` 앞을 막는다. **허용 이메일 하나**, 세션
   1개월 (`D2`·`D9`). 값은 Worker 시크릿 `ALLOWED_EMAIL`이고 **리포에 없다** —
-  `wrangler secret put`으로 넣는다 ([운영자 인수](./operator-acceptance.md) `## 3`)
+  `npx wrangler secret put`으로 넣는다
+  ([독립 인스턴스 만들기](./self-hosting.md) `## 5`)
 - **Worker는 `Cf-Access-Jwt-Assertion`을 검증한다** (`D18`) — Access는 커스텀 도메인
   앞만 막으므로 이게 없으면 우회된다. JWKS는
   `https://{TEAM}.cloudflareaccess.com/cdn-cgi/access/certs`, 메모리 캐시.
@@ -271,9 +272,9 @@ CREATE TABLE revision (                  -- D11: 하루 1개. 키가 곧 제약�
   **다만 배포 환경에서는 Access가 Worker보다 먼저 막으므로 이 401은 밖에서 관측되지
   않는다** — origin 직접 접근 같은 우회 경로에 대한 두 번째 겹이다
 - `wrangler.jsonc`에 `workers_dev: false`. 팀 도메인과 AUD는 `vars`에 두지만
-  **허용 이메일은 시크릿이다** — 배포 환경값이라 포크한 사람이 파일을 고치지 않아도
-  자기 이메일로 배포할 수 있어야 한다. 시크릿이 없으면 Worker는 **닫는다**
-  (`no-allowlist`)
+  **허용 이메일은 시크릿이다** — 배포 환경값이라 리포에 두지 않는다. 독립 인스턴스는
+  [self-hosting.md](./self-hosting.md)에 따라 자기 값으로 바꾼다. 시크릿이 없으면
+  Worker는 **닫는다** (`no-allowlist`)
 - **클라이언트 쪽 계약**: 동기화 응답이 `res.redirected` 이거나 `content-type`이
   `application/json`이 아니면 **재로그인 상태**로 전환하고 안내를 띄운다.
   Access 세션이 만료되면 401이 아니라 로그인 HTML로 302가 오기 때문이다
