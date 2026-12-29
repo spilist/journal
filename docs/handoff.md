@@ -96,9 +96,14 @@ dependency upgrade · old service worker tab · 국제화 일반.
 - **TypeScript 전환 완료 (2026-12-29)** — 소스는 `.ts`, Svelte는 `lang=ts`다.
   검사기는 `tsrs`(TS 7)이고 ESLint는 TS 6 API(`typescript` 별칭)를 나란히 쓴다.
   런타임 의존성 0개는 유지한다.
-- **본문 검색 UI를 추가했다 (2026-12-29)** — 헤더 「찾기」가 로컬 레코드의 사용자
-  텍스트를 검색한다. 결과는 기존 날짜 이동·고정 노트 열기로 닫히고, 다시 열면 질의와
-  결과가 유지된다. 서버·스키마·동기화 변경은 없다.
+- **본문 검색 UI를 추가·배포했다 (2026-12-29)** — 헤더 「찾기」가 로컬 레코드의
+  사용자 텍스트를 검색한다. 결과는 기존 날짜 이동·고정 노트 열기로 닫히고, 다시 열면
+  질의와 결과가 유지된다. 서버·스키마·동기화 변경은 없다. 테스트 218개와
+  `npm run gate`를 통과했고 Worker Version ID는
+  `416ccf0f-0c0b-44e5-80e2-cf9416e7325a`다. 비인증 `/`·`/api/pull?since=0`·
+  `/sw.js`는 모두 Access 302였다
+  ([관찰 기록](../charness-artifacts/probe/2026-12-29-search-deploy.json)). 이
+  readback은 인증 브라우저 수용을 대신하지 않는다.
 
 ## References
 

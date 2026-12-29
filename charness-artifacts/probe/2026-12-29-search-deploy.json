@@ -1,0 +1,25 @@
+{
+  "checks": [
+    {
+      "expected": "Access 302 + no-store",
+      "observed": "302 to stdy.cloudflareaccess.com login",
+      "route": "/"
+    },
+    {
+      "expected": "Access 302 + no-store",
+      "observed": "302 to stdy.cloudflareaccess.com login",
+      "route": "/api/pull?since=0"
+    },
+    {
+      "expected": "Access 302 + no-store",
+      "observed": "302 to stdy.cloudflareaccess.com login",
+      "route": "/sw.js"
+    }
+  ],
+  "commit": "52e926c",
+  "date": "2026-12-29",
+  "note": "header-only readback without authentication; does not stand in for browser acceptance. Built asset contains the search UI marker.",
+  "previous_version": "137b9526-3a59-40c5-8d4d-c8c4e00b602c",
+  "tests": "218/218, npm run gate green",
+  "version_id": "416ccf0f-0c0b-44e5-80e2-cf9416e7325a"
+}
