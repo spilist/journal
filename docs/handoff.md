@@ -92,9 +92,9 @@ dependency upgrade · old service worker tab · 국제화 일반.
   그래프 창에 묶는 형태는 강결합이라 철회했다.
 - **주·월 회고 화면** — 그래프를 써본 뒤 판단한다.
 - **`conflict` 사본을 서버로 올릴지** — 지금은 로컬 전용이다.
-- **전체 TypeScript 이관** — 검사기는 TS 7을 쓴다. 다만 소스는 `.js` + JSDoc을
-  유지한다. `.ts` 전환은 별개 결정이고, 현재로선 얻는 것보다 대규모 diff의 비용이
-  크다.
+- **TypeScript 전환 완료 (2026-12-29)** — 소스는 `.ts`, Svelte는 `lang=ts`다.
+  검사기는 TS 7(`@typescript/native`)이고 ESLint는 TS 6 API(`typescript` 별칭)를
+  나란히 쓴다. 런타임 의존성 0개는 유지한다.
 
 ## References
 

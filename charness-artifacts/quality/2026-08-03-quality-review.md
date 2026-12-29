@@ -14,7 +14,7 @@ Ambient repo findings: 직전 3커밋(그래프 눈금 변경, sample.md 교체,
 ## Current Gates
 
 - `npm run gate` = `test` → `lint` → `check` → `build`, `&&` 사슬. 훅 없음(명령형 버튼만).
-- `lint`는 eslint + [마크다운 링크 검사](../../scripts/check-docs.mjs)를 함께 돈다.
+- `lint`는 eslint + [마크다운 링크 검사](../../scripts/check-docs.ts)를 함께 돈다.
 - 테스트 86개 전부 순수 함수 계층(파서·병합·그래프·날짜·문서 링크).
 
 ## Runtime Signals
@@ -30,7 +30,7 @@ Ambient repo findings: 직전 3커밋(그래프 눈금 변경, sample.md 교체,
 - **구조적 중복 없음.** `inventory_structural_waste` 0건, `inventory_dual_implementation` 0건, `inventory_doc_duplicates` 0건.
 - **린트 억제 0건.** `eslint-disable`·`noqa` 계열이 하나도 없다.
 - **런타임 의존성 0개.** 그래프도 SVG 직접. `package.json`에 `dependencies` 없음.
-- **비밀값 노출 없음.** `ALLOWED_EMAIL`은 `vars`에서 빠졌고 [worker/access.js](../../worker/access.js)의 `no-allowlist` 가드가 부재 시 닫는다. 추적 파일에 `.env`·덤프·`dist/` 없음.
+- **비밀값 노출 없음.** `ALLOWED_EMAIL`은 `vars`에서 빠졌고 [worker/access.js](../../worker/access.ts)의 `no-allowlist` 가드가 부재 시 닫는다. 추적 파일에 `.env`·덤프·`dist/` 없음.
 - **눈금 사다리가 전 구간에서 성립.** 창 1~1500일에서 라벨 유일·개수 ≤9를 성질 테스트가 못 박는다.
 
 ## Weak
@@ -41,7 +41,7 @@ Ambient repo findings: 직전 3커밋(그래프 눈금 변경, sample.md 교체,
 
 ## Missing
 
-- **비-git 체크아웃에서 `lint`가 깨진다** (`PLAUSIBLE`, 미실행 확인). [check-docs.mjs](../../scripts/check-docs.mjs)가 존재 검사를 `git ls-files`로 한다. zip 다운로드로 받은 기여자는 게이트를 못 돈다. README는 clone을 전제하므로 거짓은 아니지만, 안내가 없다.
+- **비-git 체크아웃에서 `lint`가 깨진다** (`PLAUSIBLE`, 미실행 확인). [check-docs.mjs](../../scripts/check-docs.ts)가 존재 검사를 `git ls-files`로 한다. zip 다운로드로 받은 기여자는 게이트를 못 돈다. README는 clone을 전제하므로 거짓은 아니지만, 안내가 없다.
 - **Maintainer-Local Enforcement: `missing`(명시적 결정).** 게이트를 훅으로 걸지 않는 것은 이 리포의 명시적 방침이다(명령형 버튼만 허용). 커밋 전 호출은 사람/에이전트가 한다.
 
 ## Deferred

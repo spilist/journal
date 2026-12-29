@@ -28,13 +28,13 @@ npm run gate    # 보내기 전에
 
 | 파일 | 하는 일 |
 |---|---|
-| [markdown.js](./src/lib/markdown.js) | 저널 형식의 파싱·조립. **`assemble(parse(x)) === x`가 계약이다** (파일 끝 개행 개수는 예외) |
-| [merge.js](./src/lib/merge.js) | 동기화 병합 규칙. 블록 단위 LWW + 진 쪽을 `conflict` 사본으로 |
-| [series.js](./src/lib/series.js) | 그래프 좌표 계산. 결측일에 선을 끊는다 |
-| [date.js](./src/lib/date.js) | KST 캘린더 날짜. 날짜와 순간을 섞지 않는다 |
-| [state.svelte.js](./src/lib/state.svelte.js) | 화면 상태와 동기화. 룬을 쓰지만 [하네스](./src/lib/state.harness.js)로 Node에서 돈다 |
-| [worker/access.js](./worker/access.js) | Access JWT 검증. **유일한 인증 경계다.** Node의 진짜 WebCrypto로 검증한다 |
-| [worker/index.js](./worker/index.js) | D1 경계. [메모리 대역](./worker/d1.harness.js)이 실제로 쓰는 문장만 알아듣는다 |
+| [markdown.ts](./src/lib/markdown.ts) | 저널 형식의 파싱·조립. **`assemble(parse(x)) === x`가 계약이다** (파일 끝 개행 개수는 예외) |
+| [merge.ts](./src/lib/merge.ts) | 동기화 병합 규칙. 블록 단위 LWW + 진 쪽을 `conflict` 사본으로 |
+| [series.ts](./src/lib/series.ts) | 그래프 좌표 계산. 결측일에 선을 끊는다 |
+| [date.ts](./src/lib/date.ts) | KST 캘린더 날짜. 날짜와 순간을 섞지 않는다 |
+| [state.svelte.ts](./src/lib/state.svelte.ts) | 화면 상태와 동기화. 룬을 쓰지만 [하네스](./src/lib/state.harness.ts)로 Node에서 돈다 |
+| [worker/access.ts](./worker/access.ts) | Access JWT 검증. **유일한 인증 경계다.** Node의 진짜 WebCrypto로 검증한다 |
+| [worker/index.ts](./worker/index.ts) | D1 경계. [메모리 대역](./worker/d1.harness.ts)이 실제로 쓰는 문장만 알아듣는다 |
 
 그 밖에:
 
@@ -56,9 +56,9 @@ npm run gate    # 보내기 전에
    **사용자가 쓴 글자를 잃지 않는다** · **앱에 LLM을 넣지 않는다.**
 3. **앱 내 LLM 기능** — 요약·자동 작성·감정 분석 전부. 저널 쓰기는 그 자체가 목적인
    행위라, AI가 대신 쓰면 과정의 가치가 지워진다. **영구적으로 없다.**
-4. **큰 리팩터·프레임워크 교체·소스 TypeScript 이관.** 스택은 고정이다 — Svelte 5 +
-   Vite, `.js` + JSDoc + `checkJs`, **Prettier 안 씀.** 검사기를 TS 7로 쓰는 것과
-   소스를 `.ts`로 바꾸는 것은 별개다. 포맷만 바꾸는 PR은 신호를 잡음에 묻는다.
+4. **큰 리팩터·프레임워크 교체·언어/런타임 교체.** 스택은 고정이다 — Svelte 5 +
+   Vite, TypeScript, **Prettier 안 씀.** 검사기는 TS 7이고 ESLint는 TS 6 API를
+   나란히 쓴다. 포맷만 바꾸는 PR은 신호를 잡음에 묻는다.
 5. **차트/유틸 라이브러리 추가.** 의존성 하나를 넣기 전에 직접 짜면 몇 줄인지 세어 본다 —
    그래프도 SVG로 직접 그렸다.
 6. **CI·훅 자동화.** 게이트는 사람이 부르는 명령형 버튼이다.
@@ -72,12 +72,12 @@ npm run gate    # 보내기 전에
   계정 없이 돈다.
 - **의존성을 바꿨으면 `npm audit`도 볼 것.** 런타임 의존성은 0개로 유지한다.
 - **새 프로덕션 파일에는 테스트가 붙어야 한다.** `reach`가 「테스트가 로드하지 않는
-  파일」 목록이 늘어나면 실패시킨다. 순수 함수는 그냥 붙이면 되고, `state.svelte.js`처럼
-  룬을 쓰는 파일은 [하네스](./src/lib/state.harness.js)가 이미 있다.
-- **테스트를 붙일 것.** 순수 함수를 고쳤으면 같은 이름의 `*.test.js`에 케이스를 더한다.
+  파일」 목록이 늘어나면 실패시킨다. 순수 함수는 그냥 붙이면 되고, `state.svelte.ts`처럼
+  룬을 쓰는 파일은 [하네스](./src/lib/state.harness.ts)가 이미 있다.
+- **테스트를 붙일 것.** 순수 함수를 고쳤으면 같은 이름의 `*.test.ts`에 케이스를 더한다.
   **픽스처는 지어낸 문장을 쓴다** — 실제 저널을 복사하지 않는다.
 - **커밋을 좁게.** 한 커밋이 한 가지를 한다.
-- **마크다운 링크는 `./` 또는 `../`로 시작하고 실재해야 한다** ([lint](./scripts/check-docs.mjs)가
+- **마크다운 링크는 `./` 또는 `../`로 시작하고 실재해야 한다** ([lint](./scripts/check-docs.ts)가
   검사한다).
 
 ## 언어

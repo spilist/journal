@@ -20,7 +20,7 @@ Ambient repo findings: `bootstrap_adapter.py`가 손으로 다듬은 어댑터�
 - `npm run gate` = `test` → `reach` → `lint` → `check` → `build`, `&&` 사슬. 훅 없음.
 - 라운드 시작 시점: 테스트 135개 전부 초록. 종료 시점 **147개**.
 - `reach`는 커버리지 퍼센트가 아니라 **도달 가능성**을 잰다 — 21개 중 10개, 변동 없음.
-- `lint` = eslint + [문서 검사](../../scripts/check-docs.mjs). 이번에 **AC ID 중복
+- `lint` = eslint + [문서 검사](../../scripts/check-docs.ts). 이번에 **AC ID 중복
   선언 검사**(`scanAcIds`)가 붙었다.
 
 ## Runtime Signals

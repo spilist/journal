@@ -135,9 +135,9 @@ journal.stdy.blog에서 에이전트가 지켜야 할 운영 계약.
 | 항목 | 선택 |
 |---|---|
 | 프레임워크 | Svelte 5 (룬) + Vite. SvelteKit 아님 — SPA 하나면 충분하다 |
-| 언어 | **TypeScript로 옮기지 않는다.** `.js` + JSDoc + `jsconfig.json`의 `checkJs` (검사기는 TS 7) |
+| 언어 | **TypeScript.** `.ts` + Svelte `lang=ts` + `tsconfig` (검사기는 TS 7, ESLint는 TS 6 API) |
 | 포맷터 | **Prettier 안 씀.** 린터가 취향을 다투면 신호가 잡음에 묻힌다 |
-| 린트 | eslint + eslint-plugin-svelte 권장 설정만. **`npm run lint`는 [마크다운 링크 검사](./scripts/check-docs.mjs)도 함께 돈다** |
+| 린트 | eslint + eslint-plugin-svelte 권장 설정만. **`npm run lint`는 [마크다운 링크 검사](./scripts/check-docs.ts)도 함께 돈다** |
 | 테스트 | `npm test`. 순수 함수(파서·조립·동기화 병합·그래프)와 워커 경계를 Node 테스트로 검증한다 |
 | 배포 | Cloudflare Workers + `wrangler deploy`, 정적 자산은 `assets` |
 | 도메인 | **`journal.stdy.blog`** 커스텀 도메인. `workers_dev: false` |
@@ -215,7 +215,7 @@ External agents do not need `charness`, `gather`, or any private skill to contri
 
 ## 마크다운 링크 규약
 
-**강제된다 (`npm run lint` → [scripts/check-docs.mjs](./scripts/check-docs.mjs)):**
+**강제된다 (`npm run lint` → [scripts/check-docs.ts](./scripts/check-docs.ts)):**
 
 - 상대 링크는 `./` 또는 `../`로 시작한다. 링크 안의 맨 `foo.md`는 lint 실패다.
 - 링크가 가리키는 파일이 실제로 있어야 한다.
@@ -241,7 +241,7 @@ External agents do not need `charness`, `gather`, or any private skill to contri
 쓴다. 둘을 같이 넣으면 `@types/node`가 node_modules의 JS까지 끌고 와 검사가 리포 밖에서
 터진다. **잃는 것은 그 파일들의 타입 검사뿐이고** eslint와 `npm test`는 그대로 본다.
 
-**`reach`는 커버리지 퍼센트가 아니라 도달 가능성을 잰다** ([check-reach.mjs](./scripts/check-reach.mjs)).
+**`reach`는 커버리지 퍼센트가 아니라 도달 가능성을 잰다** ([check-reach.ts](./scripts/check-reach.ts)).
 테스트가 **로드조차 하지 않는** 프로덕션 파일 목록이 [기준선](./scripts/reach-baseline.txt)보다
 늘면 실패하고, 줄었는데 기준선을 안 조여도 실패한다 — **줄어드는 방향으로만 움직인다.**
 

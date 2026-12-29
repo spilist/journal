@@ -434,14 +434,14 @@ CREATE TABLE revision (                  -- D11: 하루 1개. 키가 곧 제약�
   건드리는 비직교성 때문. 되돌리려면 아이데이션 `쟁점 1`을 다시 읽을 것
 - **자체 ID/PW를 짜지 않는다** — Access가 인증 코드를 0에 가깝게 만든다
 - **차트 라이브러리를 넣지 않는다** — 라인 3개에 SVG면 충분하다.
-  **실측: `series.js` 373줄(좌표 계산과 눈금 규칙 전부) + `Graph.svelte` 456줄(절반이
+  **실측: `series.ts` 373줄(좌표 계산과 눈금 규칙 전부) + `Graph.svelte` 456줄(절반이
   CSS), 런타임 의존성 0개.** 라이브러리를 제안하려면 이 줄 수보다 왜 나은지 대야 한다
 - **상시 자동 push를 넣지 않는다** — 불변식 2
 - **pull에서 충돌을 만들지 않는다** — 자동 동작이 사용자 글자를 옆으로 밀면 놀란다
 
 ## Constraints
 
-- Svelte 5(룬) + Vite, SvelteKit 아님 / `.js` + JSDoc + `checkJs`, TypeScript 아님
+- Svelte 5(룬) + Vite, SvelteKit 아님 / TypeScript(`.ts`, Svelte는 `lang=ts`)
 - Prettier 없음. eslint + eslint-plugin-svelte 권장 설정만
 - **런타임 의존성 0개다.** 그 상태를 유지한다 — 그래프도 SVG로 직접 그렸다
 - 테스트는 `npm test` — 순수 함수와 워커 경계를 포함한 모든 Node 테스트를 실행한다
