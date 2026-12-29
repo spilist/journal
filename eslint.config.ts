@@ -6,12 +6,15 @@
 
 import js from '@eslint/js'
 import svelte from 'eslint-plugin-svelte'
+import svelteParser from 'svelte-eslint-parser'
 import globals from 'globals'
+import tseslint from 'typescript-eslint'
 
-export default [
+export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**', '.wrangler/**', 'public/**'] },
 
   js.configs.recommended,
+  ...tseslint.configs.recommended,
   ...svelte.configs.recommended,
 
   {
@@ -23,7 +26,25 @@ export default [
   },
 
   {
-    files: ['scripts/**', '**/*.test.js', '*.config.js', 'eslint.config.js'],
+    files: ['**/*.svelte'],
+    languageOptions: {
+      parser: svelteParser,
+      parserOptions: {
+        parser: tseslint.parser,
+        extraFileExtensions: ['.svelte'],
+      },
+    },
+  },
+
+  {
+    files: [
+      'scripts/**',
+      '**/*.test.js',
+      '**/*.test.ts',
+      '*.config.js',
+      '*.config.ts',
+      'eslint.config.ts',
+    ],
     languageOptions: { globals: { ...globals.node } },
   },
-]
+)

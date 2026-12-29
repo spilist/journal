@@ -532,7 +532,7 @@ CREATE TABLE revision (                  -- D11: 하루 1개. 키가 곧 제약�
 
 ## First Implementation Slice
 
-1. 부트스트랩 (Svelte 5 + Vite + jsconfig + eslint + wrangler)
+1. 부트스트랩 (Svelte 5 + Vite + tsconfig + eslint + wrangler)
 2. `src/lib/` 순수 함수 + 테스트 — `parse` · `assemble` · `kstDate` · `merge`
    (`AC-1`~`AC-8`)
 3. 로컬 스토어(IndexedDB) + 자동저장 + 개정 스냅샷

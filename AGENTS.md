@@ -236,7 +236,7 @@ External agents do not need `charness`, `gather`, or any private skill to contri
 **`&&` 사슬이라 앞이 실패하면 뒤는 안 돈다.** 리팩터 뒤처럼 여러 게이트가 같이
 깨졌을 법하면 넷을 따로 부른다. 실패해도 계속 도는 러너를 새로 만들지 않는다 (9항).
 
-**워커 테스트는 타입 검사에서 빠져 있다** ([worker/jsconfig.json](./worker/jsconfig.json)의
+**워커 테스트는 타입 검사에서 빠져 있다** ([worker/tsconfig.json](./worker/tsconfig.json)의
 `exclude`). 그 설정은 Workers 타입만 보는데 테스트는 Node에서 돌아 `node:test`·`Buffer`를
 쓴다. 둘을 같이 넣으면 `@types/node`가 node_modules의 JS까지 끌고 와 검사가 리포 밖에서
 터진다. **잃는 것은 그 파일들의 타입 검사뿐이고** eslint와 `npm test`는 그대로 본다.

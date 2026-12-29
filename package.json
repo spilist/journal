@@ -13,11 +13,11 @@
     "preview": "vite preview --host",
     "test": "node --test",
     "gate": "npm test && npm run reach && npm run lint && npm run check && npm run build",
-    "check": "svelte-check --tsconfig ./jsconfig.json && npm run check:worker",
+    "check": "svelte-check --tsconfig ./tsconfig.json --tsgo && npm run check:worker",
     "lint": "eslint . && node scripts/check-docs.mjs",
     "deploy": "npm run build && wrangler deploy",
     "db:schema": "wrangler d1 execute journal-db --remote --file=worker/schema.sql",
-    "check:worker": "tsc -p worker/jsconfig.json",
+    "check:worker": "tsc -p worker/tsconfig.json",
     "reach": "node scripts/check-reach.mjs"
   },
   "devDependencies": {
@@ -26,12 +26,16 @@
     "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^5.0.3",
     "@types/node": "^26.1.1",
+    "@typescript/native": "npm:typescript@^7.1.2",
+    "esbuild": "^0.28.2",
     "eslint": "^10.8.0",
     "eslint-plugin-svelte": "^3.22.0",
     "globals": "^17.7.0",
+    "jiti": "^2.7.0",
     "svelte": "^5.19.0",
     "svelte-check": "^4.8.2",
-    "typescript": "^7.1.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-eslint": "^8.79.0",
     "vite": "^6.0.11",
     "wrangler": "^4.118.0"
   }
