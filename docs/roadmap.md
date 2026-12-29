@@ -7,7 +7,7 @@
 ## 지금 — 순서대로
 
 1. **수용 확인** — `AC-23`이 가장 중요하다. 그다음 `AC-12`·`AC-19`·`AC-25`~`AC-27`과
-   UI-1~3이다. 절차는 [operator-acceptance.md](./operator-acceptance.md)에 있다.
+   UI-1~4다. 절차는 [operator-acceptance.md](./operator-acceptance.md)에 있다.
 2. **실제 경계 확인** — 폰에서 `P-6`, 두 탭의 `reload()` 병합, 두 기기의 pull
    자동화, 청크 push의 실제 D1 종단이다.
 3. **남은 프로브 `P-2`** — 단일 출처는

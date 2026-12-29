@@ -64,9 +64,10 @@ dependency upgrade · old service worker tab · 국제화 일반.
   봐야 한다.
 - **`AC-12`·`AC-19`·`AC-25`~`AC-27`·UI-1~3·`P-6`** — 절차는
   [operator-acceptance.md](./operator-acceptance.md)에 있다.
-- **`*.svelte` 7개와 `sync.ts`·`autogrow.ts`·`main.ts`의 브라우저 경계** —
+- **`*.svelte` 8개와 `sync.ts`·`autogrow.ts`·`main.ts`의 브라우저 경계** —
   `reach` 기준선은 [scripts/reach-baseline.txt](../scripts/reach-baseline.txt)다.
-  실제 브라우저 복구·quota/private-mode는 사람 수용으로 남는다.
+  실제 브라우저 복구·quota/private-mode는 사람 수용으로 남는다. 검색 UI는
+  `UI-4`로 한글 IME·결과 이동·재오픈 시 질의 유지를 실제 브라우저에서 봐야 한다.
 
 ## Next Session
 
@@ -74,7 +75,7 @@ dependency upgrade · old service worker tab · 국제화 일반.
 
 1. **수용 확인** — 절차는 [operator-acceptance.md](./operator-acceptance.md)다.
    `AC-10`·`AC-11`은 관리자 인스턴스에서 닫혔고, `AC-12`·`AC-19`·`AC-23`·
-   `AC-25`~`AC-27`과 UI-1~3이 남았다. **`AC-23`이 가장 중요하다.**
+   `AC-25`~`AC-27`과 UI-1~4가 남았다. **`AC-23`이 가장 중요하다.**
 2. **pull 자동화를 두 기기로 확인** — 폰에서 고치고 PC 탭으로 돌아왔을 때 받아오는가 ·
    양쪽을 같이 고쳐놓고 돌아왔을 때 분기 배너가 뜨는가 · 올리기 직후 계속 편집하다
    앱을 갔다 와도 메아리 배너가 안 뜨는가.
@@ -95,6 +96,9 @@ dependency upgrade · old service worker tab · 국제화 일반.
 - **TypeScript 전환 완료 (2026-12-29)** — 소스는 `.ts`, Svelte는 `lang=ts`다.
   검사기는 `tsrs`(TS 7)이고 ESLint는 TS 6 API(`typescript` 별칭)를 나란히 쓴다.
   런타임 의존성 0개는 유지한다.
+- **본문 검색 UI를 추가했다 (2026-12-29)** — 헤더 「찾기」가 로컬 레코드의 사용자
+  텍스트를 검색한다. 결과는 기존 날짜 이동·고정 노트 열기로 닫히고, 다시 열면 질의와
+  결과가 유지된다. 서버·스키마·동기화 변경은 없다.
 
 ## References
 
