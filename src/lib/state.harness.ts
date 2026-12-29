@@ -43,43 +43,39 @@ const SVELTE_VERSION = JSON.parse(
 const SVELTE_RUNTIME = import.meta.resolve('svelte/internal/client')
 const HARNESS_SOURCE = readFileSync(fileURLToPath(import.meta.url), 'utf8')
 
+export type CacheIdentity = {
+  checkout: string
+  svelteVersion: string
+  runtime: string
+  harnessSource: string
+  esbuildVersion: string
+}
+
 /**
  * 컴파일 캐시 키. **클론 경로와 컴파일러 버전을 반드시 포함한다.**
  *
  * 소스 해시만 쓰면 다른 클론이 만든 산출물을 재사용한다. 그 산출물에는 만든 클론의
  * 절대 경로가 박혀 있어, 테스트가 엉뚱한 클론의 Journal·store·sync를 섞어 부른다.
  * 결과는 거짓 실패이거나, 더 나쁘게는 엉뚱한 코드를 검사하는 거짓 통과다.
- *
- * @param {string} source
- * @param {string} checkout
- * @param {string} svelteVersion
- * @param {string} runtime
- * @param {string} harnessSource
- * @param {string} esbuildVersion
- * @returns {string}
  */
-export function harnessCacheKey(
-  source: string,
-  checkout: string,
-  svelteVersion: string,
-  runtime: string,
-  harnessSource: string,
-  esbuildVersion: string,
-): string {
+export function harnessCacheKey(source: string, id: CacheIdentity): string {
   return createHash('sha256')
     .update(
-      JSON.stringify([source, checkout, svelteVersion, runtime, harnessSource, esbuildVersion]),
+      JSON.stringify([
+        source,
+        id.checkout,
+        id.svelteVersion,
+        id.runtime,
+        id.harnessSource,
+        id.esbuildVersion,
+      ]),
     )
     .digest('hex')
     .slice(0, 16)
 }
 
-/**
- * 캐시 키에 들어가는 실제 환경값. 테스트가 이 값을 직접 대조한다.
- *
- * @returns {{checkout: string, svelteVersion: string, runtime: string, harnessSource: string, esbuildVersion: string}}
- */
-export function harnessCacheIdentity() {
+/** 캐시 키에 들어가는 실제 환경값. 테스트가 이 값을 직접 대조한다. */
+export function harnessCacheIdentity(): CacheIdentity {
   return {
     checkout: HERE,
     svelteVersion: SVELTE_VERSION,
@@ -89,17 +85,9 @@ export function harnessCacheIdentity() {
   }
 }
 
-/**
- * @param {string} source
- * @returns {string}
- */
+/** @param source */
 export function harnessCachePath(source: string): string {
-  const { checkout, svelteVersion, runtime, harnessSource, esbuildVersion } =
-    harnessCacheIdentity()
-  return join(
-    CACHE_DIR,
-    `${harnessCacheKey(source, checkout, svelteVersion, runtime, harnessSource, esbuildVersion)}.mjs`,
-  )
+  return join(CACHE_DIR, `${harnessCacheKey(source, harnessCacheIdentity())}.mjs`)
 }
 
 let loaded: Promise<{ Journal: new () => Journal }> | null = null

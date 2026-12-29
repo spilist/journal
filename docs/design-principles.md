@@ -1,10 +1,9 @@
 # journal.stdy.blog 디자인 원칙
 
-> 상태: 2026-08-05 외부 출처를 이 리포의 결정과 통합한 파생 UI 해석.
-> 구현 계약은 [`spec-first-slice.md`](./spec-first-slice.md), 사람 확인은
-> [`operator-acceptance.md`](./operator-acceptance.md), 제품 판단은
-> [`ideation.md`](./ideation.md)에 둔다.
-> 이 문서는 [운영 원칙](./operating-principles.md)·아이데이션·구현 계약보다 높은
+> 상태: 외부 출처를 이 리포의 결정과 통합한 파생 UI 해석.
+> 구현 계약은 [`spec.md`](./spec.md), 제품 판단은
+> [`decisions.md`](./decisions.md)에 둔다.
+> 이 문서는 [운영 원칙](./operating-principles.md)·결정 기록·구현 계약보다 높은
 > 권위를 갖지 않는다.
 
 ## 한 문장

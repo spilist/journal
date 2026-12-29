@@ -31,6 +31,29 @@ function walk(dir: string): string[] {
 }
 
 /**
+ * dist의 자산 경로를 서비스워커 기준으로 만든다. `sw.js` 자신은 캐시하지 않는다.
+ *
+ * @param dir
+ */
+export function assetList(dir: string): string[] {
+  return walk(dir)
+    .filter((p) => !p.endsWith('sw.js'))
+    .map((p) => '/' + relative(dir, p).split(/[\\/]/).join('/'))
+}
+
+/**
+ * 이름이 아니라 **내용**으로 버전을 만든다. 해시가 안 붙는 파일만 바뀌어도 버전이
+ * 움직여야 브라우저가 서비스워커 업데이트를 감지한다.
+ *
+ * @param entries 자산 경로와 내용. 순서는 호출자가 고정한다
+ */
+export function versionFor(entries: { asset: string; contents: Uint8Array }[]): string {
+  const digest = createHash('sha256')
+  for (const { asset, contents } of entries) digest.update(asset).update(contents)
+  return 'v' + digest.digest('base64url').slice(0, 16)
+}
+
+/**
  * 서비스워커 소스. **파일 시스템을 안 만지는 순수 함수라 테스트가 돌릴 수 있다** —
  * 여기 있는 규칙 둘(옛 셸에 갇히지 않기·오프라인 백지 안 되기)이 서로를 상쇄한 적이
  * 있어서, 문자열을 검사하는 게 아니라 **실제로 실행해** 확인한다
@@ -160,14 +183,12 @@ self.addEventListener('fetch', (e) => {
 
 // 직접 실행할 때만 dist 를 읽고 쓴다. import 는 위 함수만 가져간다.
 if (argv[1] && fileURLToPath(import.meta.url) === argv[1]) {
-  const files = walk(DIST).filter((p) => !p.endsWith('sw.js'))
-  const assets = files.map((p) => '/' + relative(DIST, p).split(/[\\/]/).join('/'))
-  // 이름이 아니라 **내용**으로 버전을 만든다. 해시 안 붙는 파일만 바뀌어도 버전이 움직인다.
-  const digest = createHash('sha256')
-  for (const [i, file] of files.entries()) {
-    digest.update(assets[i]).update(readFileSync(file))
-  }
-  const version = 'v' + digest.digest('base64url').slice(0, 16)
+  const assets = assetList(DIST)
+  const entries = assets.map((asset) => ({
+    asset,
+    contents: readFileSync(join(DIST, asset)),
+  }))
+  const version = versionFor(entries)
   writeFileSync(join(DIST, 'sw.js'), serviceWorkerSource(version, assets))
   console.log(`sw.js ${version} — ${assets.length} assets`)
 }

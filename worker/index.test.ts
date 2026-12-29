@@ -7,7 +7,63 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { createD1 } from './d1.harness.ts'
-import { applyPush, parseSince, pullSince, readOne, writeStatement } from './index.ts'
+import worker, { applyPush, parseSince, pullSince, readOne, writeStatement } from './index.ts'
+
+const TEAM = 'stdy-test.cloudflareaccess.com'
+const AUD = 'aud-for-tests'
+const EMAIL = 'someone@example.test'
+const ENV = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, ALLOWED_EMAIL: EMAIL }
+
+const b64url = (value: object | string) =>
+  Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url')
+
+const keys = (await crypto.subtle.generateKey(
+  {
+    name: 'RSASSA-PKCS1-v1_5',
+    modulusLength: 2048,
+    publicExponent: new Uint8Array([1, 0, 1]),
+    hash: 'SHA-256',
+  },
+  true,
+  ['sign', 'verify'],
+)) as CryptoKeyPair
+const jwk = { ...(await crypto.subtle.exportKey('jwk', keys.publicKey)), kid: 'kid-1' }
+
+globalThis.fetch = (async (input: RequestInfo | URL) => {
+  const url = String(input)
+  if (url === `https://${TEAM}/cdn-cgi/access/certs`) {
+    return new Response(JSON.stringify({ keys: [jwk] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    })
+  }
+  throw new Error(`unexpected fetch: ${url}`)
+}) as typeof fetch
+
+async function token() {
+  const header = b64url({ alg: 'RS256', kid: 'kid-1' })
+  const payload = b64url({
+    aud: AUD,
+    iss: `https://${TEAM}`,
+    exp: Math.floor(Date.now() / 1000) + 600,
+    email: EMAIL,
+  })
+  const signing = `${header}.${payload}`
+  const sig = await crypto.subtle.sign(
+    'RSASSA-PKCS1-v1_5',
+    keys.privateKey,
+    new TextEncoder().encode(signing),
+  )
+  return `${signing}.${Buffer.from(sig).toString('base64url')}`
+}
+
+function api(path: string, init: RequestInit = {}) {
+  return new Request(`https://journal.stdy.blog${path}`, init)
+}
+
+function env(db = createD1()) {
+  return { DB: db, ...ENV }
+}
 
 /**
  * @param {string} key
@@ -128,13 +184,10 @@ test('조건부 쓰기가 거절되면 applied 를 주지 않는다 — 판정�
   const db = createD1()
   await applyPush(db, [log('2026-08-03', '오늘', '기존의 지어낸 문단', 100)])
   db._beforeBatch = () => {
-    db._rows.log[0] = {
-      date: '2026-08-03',
-      kind: '오늘',
-      text: '경합으로 먼저 들어온 지어낸 문단',
-      updated_at: 400,
-      synced_at: 400,
-    }
+    db._exec(
+      'UPDATE log SET text = ?, updated_at = ?, synced_at = ? WHERE date = ? AND kind = ?',
+      ['경합으로 먼저 들어온 지어낸 문단', 400, 400, '2026-08-03', '오늘'],
+    )
     db._beforeBatch = undefined
   }
 
@@ -162,4 +215,57 @@ test('쓰지 못한 malformed winner가 뒤의 writable winner 판정을 밀지 
   assert.equal(verdicts.find((v) => v.key === '알수없음:x')?.applied, false)
   assert.equal(verdicts.find((v) => v.key === 'log:2026-08-03:오늘')?.applied, true)
   assert.equal(db._rows.log[0].text, '저장할 지어낸 값')
+})
+
+test('API는 토큰이 없으면 401 JSON으로 닫는다', async () => {
+  const res = await worker.fetch(api('/api/pull?since=0'), env())
+  assert.equal(res.status, 401)
+  assert.deepEqual(await res.json(), { error: 'unauthenticated', reason: 'no-token' })
+})
+
+test('API는 다른 Origin의 쓰기를 막는다', async () => {
+  const jwt = await token()
+  const res = await worker.fetch(
+    api('/api/push', {
+      method: 'POST',
+      headers: {
+        'Cf-Access-Jwt-Assertion': jwt,
+        Origin: 'https://evil.example',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ records: [] }),
+    }),
+    env(),
+  )
+  assert.equal(res.status, 403)
+  assert.deepEqual(await res.json(), { error: 'bad-origin' })
+})
+
+test('유효한 토큰은 pull과 push를 통과한다', async () => {
+  const jwt = await token()
+  const db = createD1()
+  const headers = { 'Cf-Access-Jwt-Assertion': jwt }
+
+  const pulled = await worker.fetch(api('/api/pull?since=0', { headers }), env(db))
+  assert.equal(pulled.status, 200)
+  const pullBody = await pulled.json()
+  assert.deepEqual(pullBody.records, [])
+  assert.equal(typeof pullBody.now, 'number')
+
+  const pushed = await worker.fetch(
+    api('/api/push', {
+      method: 'POST',
+      headers: {
+        ...headers,
+        Origin: 'https://journal.stdy.blog',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ records: [log('2026-08-03', '오늘', '지어낸 API 문단', 100)] }),
+    }),
+    env(db),
+  )
+  assert.equal(pushed.status, 200)
+  const pushBody = await pushed.json()
+  assert.equal(pushBody.verdicts[0].applied, true)
+  assert.equal(db._rows.log[0].text, '지어낸 API 문단')
 })

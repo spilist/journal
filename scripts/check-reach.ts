@@ -61,7 +61,13 @@ function productionFiles() {
 function reachedNames() {
   const out = execFileSync(
     'node',
-    ['--test', '--experimental-test-coverage', '--test-reporter=tap'],
+    [
+      '--import',
+      './scripts/test-setup.harness.ts',
+      '--test',
+      '--experimental-test-coverage',
+      '--test-reporter=tap',
+    ],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
   )
   const names = new Set()

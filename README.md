@@ -38,9 +38,7 @@ Cloudflare 계정 없이 기록·그래프·가져오기·내려받기·게이�
 ## 문서
 
 - [독립 인스턴스 만들기](./docs/self-hosting.md) — 자기 Cloudflare에 동기화까지 배포
-- [구현 계약](./docs/spec-first-slice.md) — 스키마·동기화 프로토콜·수용 기준
-- [운영자 수용 확인](./docs/operator-acceptance.md) — 사람이 하는 브라우저·기기 확인
-- [로드맵](./docs/roadmap.md) — 현재 상태와 우선순위
+- [구현 계약](./docs/spec.md) — 스키마·동기화 프로토콜·수용 기준
 - [AGENTS.md](./AGENTS.md) — 에이전트 안내와 문서 색인
 - [CONTRIBUTING.md](./CONTRIBUTING.md) — 기여의 경계
 

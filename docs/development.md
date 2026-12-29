@@ -1,7 +1,7 @@
 # 개발
 
-스택·명령·검증의 정본이다. 독립 인스턴스 배포는 [self-hosting.md](./self-hosting.md),
-사람이 하는 확인은 [operator-acceptance.md](./operator-acceptance.md)에 있다.
+스택·명령·검증의 정본이다. 독립 인스턴스 배포는 [self-hosting.md](./self-hosting.md)에
+있다. 사람이 하는 확인은 배포 후 실제 브라우저와 기기에서 한다.
 
 ## 스택
 
@@ -25,12 +25,13 @@ Node `^22.19.0 || >=24`가 필요하다(`.nvmrc`는 `24`). lockfile 그대로 �
 ```bash
 npm ci
 npm run dev          # Vite만. /api/*는 없다
-npm test             # Node 테스트
+npm test             # 앱·워커 Node 테스트
+npm run test:tools   # 문서·래칫·서비스워커 스크립트 테스트
 npm run reach        # 테스트가 로드하지 않는 프로덕션 파일 래칫
 npm run lint         # eslint + 마크다운 링크·AC ID 검사
 npm run check        # svelte-check + 워커 tsc
 npm run build        # Vite build + 서비스워커 생성
-npm run gate         # 위 다섯을 순서대로
+npm run gate         # 위 전부를 순서대로
 ```
 
 `npm run check`의 워커 검사는 `tsrs -p worker/tsconfig.json`이다. `svelte-check`는
@@ -39,7 +40,8 @@ TS 6 API를 별도로 둔다.
 
 ## 게이트
 
-`npm run gate`는 `test` → `reach` → `lint` → `check` → `build`를 `&&`로 잇는다.
+`npm run gate`는 `test` → `test:tools` → `reach` → `lint` → `check` → `build`를
+`&&`로 잇는다.
 앞이 실패하면 뒤는 돌지 않는다. 여러 게이트가 같이 깨졌을 법하면 각각 따로 부른다.
 
 **훅으로 자동화하지 않는다.** 커밋 전에 사람이나 에이전트가 부른다.
@@ -50,9 +52,8 @@ TS 6 API를 별도로 둔다.
 프로덕션 파일 목록이 [기준선](../scripts/reach-baseline.txt)보다 늘면 실패하고,
 줄었는데 기준선을 조이지 않아도 실패한다. **줄어드는 방향으로만 움직인다.**
 
-줄 커버리지를 쓰지 않는 이유: 2026-08-03 실측에서 Node 커버리지가 97.54%를 냈지만,
-그건 테스트가 로드한 파일만 센 값이었다. 프로덕션 4279줄 중 실제로 닿는 것은
-1113줄(26%)이었고 나머지는 리포트에 나오지도 않았다.
+줄 커버리지는 테스트가 로드한 파일만 세고, 로드하지 않은 프로덕션 파일은 리포트에
+내지 않는다. 그래서 도달 가능성을 따로 센다.
 
 ### 워커 테스트
 

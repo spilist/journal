@@ -102,9 +102,6 @@ npx wrangler secret put ALLOWED_EMAIL
 시크릿을 넣기 전에는 동기화 요청이 모두 401이 될 수 있다. 로컬 편집과 export는
 영향받지 않는다.
 
-새 Worker에서는 위 순서대로 하면 된다. 예전 판에서 `ALLOWED_EMAIL`을 `vars`에
-두고 있었다면, 그 이름을 vars에서 뺀 판을 먼저 배포한 뒤 시크릿을 넣어야 한다.
-
 ## 6. 첫 사용
 
 1. `https://journal.example.com`을 열고 Access 인증을 통과한다.
@@ -112,7 +109,7 @@ npx wrangler secret put ALLOWED_EMAIL
 3. 기존 저널이 있으면 「가져오기」에 붙여 넣고, **해석하지 못한 줄이 0인지** 확인한다.
 4. 저장한 뒤 「↑ 올리기」를 누른다. 큰 저널은 200개씩 나눠 보내므로, 중간에 끊기면
    다시 눌러 남은 것을 보낸다.
-5. [운영자 수용 확인](./operator-acceptance.md)을 자기 인스턴스에서 한 번씩 돌린다.
+5. 실제 브라우저와 두 기기에서 동기화·충돌·검색을 확인한다.
 
 ## 갱신
 

@@ -14,20 +14,52 @@ import type { PullResponse, PushResponse, PushVerdict } from './sync.ts'
 export let server = new Map<string, Rec>()
 /** 요청마다 보낸 키 목록. 청킹이 실제로 쪼개는지 여기서 본다. */
 export let calls: string[][] = []
+/** pull 호출 수. 자동 pull 간격을 여기서 본다. */
+export let pullCalls = 0
 
-let rttMs = 0
-let responseDelayMs = 0
 let relogin = false
 let expireAfter = -1
+let pullGate: Promise<void> | null = null
+let pullStarted: (() => void) | null = null
+let pushGate: Promise<void> | null = null
+let pushStarted: (() => void) | null = null
 
-/** @param ms */
-export function roundTrip(ms: number): void {
-  rttMs = ms
+/** 다음 pull이 서버에 닿기 직전에 멈춘다. 그 사이 입력을 넣을 수 있다. */
+export function holdPull() {
+  let release!: () => void
+  pullGate = new Promise((resolve) => {
+    release = () => resolve()
+  })
+  const started = new Promise<void>((resolve) => {
+    pullStarted = () => resolve()
+  })
+  return {
+    started,
+    release: () => {
+      pullGate = null
+      pullStarted = null
+      release()
+    },
+  }
 }
 
-/** 서버 반영 뒤 응답이 돌아오기까지의 지연. push 중 pull 경합을 연다. @param ms */
-export function responseDelay(ms: number): void {
-  responseDelayMs = ms
+/** 다음 push가 서버에 쓰기 직전에 멈춘다. 그 사이 편집을 넣을 수 있다. */
+export function holdPush() {
+  let release!: () => void
+  pushGate = new Promise((resolve) => {
+    release = () => resolve()
+  })
+  const started = new Promise<void>((resolve) => {
+    pushStarted = () => resolve()
+  })
+  return {
+    started,
+    release: () => {
+      pushGate = null
+      pushStarted = null
+      release()
+    },
+  }
 }
 
 /** Access 세션 만료를 흉내낸다. @param on */
@@ -48,14 +80,14 @@ export function expireFromCall(n: number): void {
 export function reset(): void {
   server = new Map()
   calls = []
-  rttMs = 0
-  responseDelayMs = 0
+  pullCalls = 0
   relogin = false
   expireAfter = -1
+  pullGate = null
+  pullStarted = null
+  pushGate = null
+  pushStarted = null
 }
-
-/** @param ms */
-const wait = (ms: number): Promise<unknown> => new Promise((r) => setTimeout(r, ms))
 
 /**
  * 워커의 `applyPush`와 같은 순서로 판정한다 — 이긴 경우에도 덮은 값을 실어 보낸다.
@@ -64,7 +96,10 @@ const wait = (ms: number): Promise<unknown> => new Promise((r) => setTimeout(r, 
  */
 export async function push(recs: Rec[]): Promise<PushResponse> {
   calls.push(recs.map((r) => r.key))
-  await wait(rttMs)
+  if (pushGate) {
+    pushStarted?.()
+    await pushGate
+  }
   if (relogin || (expireAfter > 0 && calls.length >= expireAfter)) {
     return { verdicts: [], now: Date.now(), relogin: true }
   }
@@ -72,18 +107,24 @@ export async function push(recs: Rec[]): Promise<PushResponse> {
   for (const rec of recs) {
     const prev = server.get(rec.key)
     if (pushVerdict(prev, rec).applied) {
-      server.set(rec.key, structuredClone(rec))
+      // 서버가 쓴 시각을 찍는다. pull의 `since`는 이 축으로만 걸러야 한다.
+      server.set(rec.key, { ...structuredClone(rec), syncedAt: rec.updatedAt })
       verdicts.push(prev ? { key: rec.key, applied: true, server: prev } : { key: rec.key, applied: true })
     } else {
       verdicts.push({ key: rec.key, applied: false, server: prev })
     }
   }
-  await wait(responseDelayMs)
   return { verdicts, now: Date.now() }
 }
 
-export async function pull(): Promise<PullResponse> {
-  await wait(rttMs)
+export async function pull(since = 0): Promise<PullResponse> {
+  pullCalls += 1
+  if (pullGate) {
+    pullStarted?.()
+    await pullGate
+  }
   if (relogin) return { records: [], now: Date.now(), relogin: true }
-  return { records: [...server.values()], now: Date.now() }
+  const now = Date.now()
+  const records = [...server.values()].filter((rec) => (rec.syncedAt || rec.updatedAt) > since)
+  return { records, now }
 }

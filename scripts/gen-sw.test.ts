@@ -6,16 +6,22 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-import { serviceWorkerSource } from './gen-sw.ts'
+import { assetList, serviceWorkerSource, versionFor } from './gen-sw.ts'
 
 const ASSETS = ['/index.html', '/assets/app-abc123.js', '/icon.svg']
 
 /** 최소한의 CacheStorage 대역. 생성 순서를 지킨다 — 브라우저가 그 순서로 훑는다. */
 function fakeCaches() {
   const store = new Map<string, Map<string, string>>()
-  const url = (req: any): string =>
-    typeof req === 'string' ? req : new URL(req.url).pathname
+  const url = (req: any): string => {
+    if (typeof req === 'string') return req
+    const parsed = new URL(req.url)
+    return parsed.pathname + parsed.search
+  }
   return {
     _store: store,
     async open(name: string) {
@@ -38,10 +44,22 @@ function fakeCaches() {
     async delete(name: string): Promise<boolean> {
       return store.delete(name)
     },
-    async match(req: any, opts: { cacheName?: string } = {}): Promise<any> {
+    async match(
+      req: any,
+      opts: { cacheName?: string; ignoreSearch?: boolean } = {},
+    ): Promise<any> {
       const path = url(req)
-      if (opts.cacheName) return store.get(opts.cacheName)?.get(path)
-      for (const c of store.values()) if (c.has(path)) return c.get(path)
+      const matches = (key: string) =>
+        opts.ignoreSearch ? key.split('?')[0] === path.split('?')[0] : key === path
+      if (opts.cacheName) {
+        const cache = store.get(opts.cacheName)
+        if (!cache) return undefined
+        for (const [key, value] of cache) if (matches(key)) return value
+        return undefined
+      }
+      for (const cache of store.values()) {
+        for (const [key, value] of cache) if (matches(key)) return value
+      }
       return undefined
     },
   }
@@ -101,10 +119,11 @@ function runWorker(env: {
       on.activate({ waitUntil: (p: Promise<any>) => (waited = p) })
       await waited
     },
-    async fetchEvent(path: string, mode = 'no-cors'): Promise<any> {
+    async fetchEvent(path: string, mode = 'no-cors', method = 'GET'): Promise<any> {
       let responded: any
       const waits: Promise<any>[] = []
-      const req = { url: `https://journal.stdy.blog${path}`, method: 'GET', mode }
+      const url = path.startsWith('http') ? path : `https://journal.stdy.blog${path}`
+      const req = { url, method, mode }
       on.fetch({
         request: req,
         respondWith: (r: any) => (responded = r),
@@ -278,20 +297,75 @@ test('Access 로그인 redirect 응답은 앱 셸로 캐시하지 않는다', as
   assert.equal(await offlineWorker.fetchEvent('/', 'navigate'), 'v-old:/index.html')
 })
 
-test('`/api/*`는 절대 캐시하지 않는다 — 낡은 동기화 응답이 정본 행세를 한다', async () => {
+test('`/api/*`와 다른 출처·비-GET은 워커가 손대지 않는다', async () => {
   const caches = fakeCaches()
   const sw = runWorker({ caches, fetch: netFail })
   await sw.install()
-  assert.equal(await sw.fetchEvent('/api/pull'), undefined, '워커가 아예 손대지 않는다')
+  assert.equal(await sw.fetchEvent('/api/pull'), undefined, 'API는 캐시하지 않는다')
+  assert.equal(
+    await sw.fetchEvent('https://evil.example/index.html', 'navigate'),
+    undefined,
+    '다른 출처로 새지 않는다',
+  )
+  assert.equal(
+    await sw.fetchEvent('/index.html', 'no-cors', 'POST'),
+    undefined,
+    '읽기 이외의 요청은 건드리지 않는다',
+  )
 })
 
-test("ASSETS 에 '/' 를 넣지 않는다 — 로그인 리다이렉트 하나로 install 이 깨진다", () => {
-  const src = serviceWorkerSource('v-test', ASSETS)
-  const listed = JSON.parse(/const ASSETS = (\[.*?\])\n/.exec(src)?.[1] ?? '[]')
-  assert.ok(!listed.includes('/'), "'/' 는 목록에 없다")
+test('자산 조회는 ignoreSearch로 쿼리가 붙은 요청을 캐시에 맞춘다', async () => {
+  const caches = fakeCaches()
+  const network = async () => ({
+    ok: true,
+    body: 'network',
+    clone() {
+      return { ...this }
+    },
+  })
+  const sw = runWorker({ caches, fetch: network })
+  await sw.install()
+
+  assert.equal(await sw.fetchEvent('/icon.svg?v=1'), 'v-test:/icon.svg')
 })
 
-test('생성된 소스는 유효한 자바스크립트다', () => {
-  // 템플릿을 손보다 `const CACHE` 를 두 번 낸 적이 있다. 빌드는 통과했다.
-  assert.doesNotThrow(() => new Function(serviceWorkerSource('v-test', ASSETS)))
+test('오프라인 fallback도 ignoreSearch로 옛 캐시를 찾는다', async () => {
+  const caches = fakeCaches()
+  const sw = runWorker({
+    caches,
+    fetch: netFail,
+    failAdd: (path) => path === '/icon.svg',
+  })
+  await sw.install()
+  caches._store.set('v-old', new Map([['/icon.svg', 'old-icon']]))
+
+  const offline = runWorker({ caches, fetch: netFail })
+  assert.equal(await offline.fetchEvent('/icon.svg?v=1'), 'old-icon')
+})
+
+test('자산 목록은 sw.js를 빼고 절대 경로로 만든다', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sw-assets-'))
+  try {
+    mkdirSync(join(dir, 'assets'))
+    writeFileSync(join(dir, 'index.html'), 'shell')
+    writeFileSync(join(dir, 'assets', 'app.js'), 'app')
+    writeFileSync(join(dir, 'sw.js'), 'old')
+    assert.deepEqual(assetList(dir), ['/assets/app.js', '/index.html'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('버전은 파일 이름이 아니라 내용 해시다', () => {
+  const encode = (text: string) => new TextEncoder().encode(text)
+  const base = [{ asset: '/index.html', contents: encode('one') }]
+  assert.equal(
+    versionFor(base),
+    versionFor([{ asset: '/index.html', contents: encode('one') }]),
+  )
+  assert.notEqual(
+    versionFor(base),
+    versionFor([{ asset: '/index.html', contents: encode('two') }]),
+    '이름이 같아도 내용이 바뀌면 버전이 움직인다',
+  )
 })

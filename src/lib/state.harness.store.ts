@@ -17,8 +17,55 @@ let failPut = false
 let failRead = false
 let failMetaRead = false
 let failConflictRead = false
-let delayMs = 0
-let readDelayMs = 0
+let readGate: Promise<void> | null = null
+let readStarted: (() => void) | null = null
+let writeGate: Promise<void> | null = null
+let writeStarted: (() => void) | null = null
+
+function hold(kind: 'read' | 'write') {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = () => resolve()
+  })
+  const started = new Promise<void>((resolve) => {
+    if (kind === 'read') readStarted = () => resolve()
+    else writeStarted = () => resolve()
+  })
+  if (kind === 'read') readGate = gate
+  else writeGate = gate
+  return {
+    started,
+    release: () => {
+      if (kind === 'read') {
+        readGate = null
+        readStarted = null
+      } else {
+        writeGate = null
+        writeStarted = null
+      }
+      release()
+    },
+  }
+}
+
+/** 다음 레코드 읽기를 멈춘다. 로드 중 입력 경합을 연다. */
+export function holdReads() {
+  return hold('read')
+}
+
+/** 다음 레코드 쓰기를 멈춘다. pull/push 저장 경합을 연다. */
+export function holdWrites() {
+  return hold('write')
+}
+
+async function passGate(
+  gate: Promise<void> | null,
+  started: (() => void) | null,
+): Promise<void> {
+  if (!gate) return
+  started?.()
+  await gate
+}
 
 /** 저장을 실패시킨다 (저장 공간 부족·프라이빗 모드). @param on */
 export function failWrites(on: boolean): void {
@@ -47,16 +94,6 @@ export function failConflictReads(on: boolean): void {
   failConflictRead = on
 }
 
-/** 쓰기를 느리게 만든다 — 왕복 중 편집이 끼어드는 창을 열려면 필요하다. @param ms */
-export function writeDelay(ms: number): void {
-  delayMs = ms
-}
-
-/** Delay record reads to open the load-time input race. @param ms */
-export function readDelay(ms: number): void {
-  readDelayMs = ms
-}
-
 export function reset(): void {
   records = new Map()
   conflicts = []
@@ -65,29 +102,28 @@ export function reset(): void {
   failRead = false
   failMetaRead = false
   failConflictRead = false
-  delayMs = 0
-  readDelayMs = 0
+  readGate = null
+  readStarted = null
+  writeGate = null
+  writeStarted = null
 }
 
-/** @param ms */
-const wait = (ms: number): Promise<unknown> => new Promise((r) => setTimeout(r, ms))
-
 export async function allRecords(): Promise<Rec[]> {
-  if (readDelayMs) await wait(readDelayMs)
+  await passGate(readGate, readStarted)
   if (failRead) throw new Error('records 스토어를 열지 못했습니다')
   return [...records.values()]
 }
 
 /** @param recs */
 export async function putRecords(recs: Rec[]): Promise<void> {
-  if (delayMs) await wait(delayMs)
+  await passGate(writeGate, writeStarted)
   if (failPut) throw new Error('quota exceeded')
   for (const rec of recs) records.set(rec.key, structuredClone(rec))
 }
 
 /** @param recs @returns 실제로 저장한 레코드 */
 export async function putRecordsIfNewer(recs: Rec[]): Promise<Rec[]> {
-  if (delayMs) await wait(delayMs)
+  await passGate(writeGate, writeStarted)
   if (failPut) throw new Error('quota exceeded')
   const stored: Rec[] = []
   for (const rec of recs) {

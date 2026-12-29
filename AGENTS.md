@@ -13,8 +13,6 @@ and use the [development guide](./docs/development.md) for setup and verificatio
 | [Development](./docs/development.md) | Stack, commands, gates, tests, type checking |
 | [Documentation](./docs/documentation.md) | Language, document ownership, link rules |
 | [Decisions](./docs/decisions.md) | Canonical decision records and reading order |
-| [Roadmap](./docs/roadmap.md) | Current state, priorities, and deferred work |
-| [Implementation contract](./docs/spec-first-slice.md) | Schema, sync protocol, acceptance criteria |
+| [Implementation contract](./docs/spec.md) | Schema, sync protocol, acceptance criteria |
 | [Self-hosting](./docs/self-hosting.md) | Deploy an independent instance on Cloudflare |
-| [Operator acceptance](./docs/operator-acceptance.md) | Human browser and device checks |
 | [Contributing](./CONTRIBUTING.md) | External contribution boundaries |

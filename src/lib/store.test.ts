@@ -157,6 +157,7 @@ test('putRecordsIfNewer returns only records accepted by the transaction', async
     const newer = { ...current, data: { text: '지어낸 새 글' }, updatedAt: 11 }
     await store.putRecords([current])
     assert.deepEqual(await store.putRecordsIfNewer([older, newer]), [newer])
+    assert.deepEqual(await store.allRecords(), [newer], '오래된 판은 덮지 않고 새 판만 남긴다')
   })
 })
 
@@ -164,7 +165,8 @@ test('addConflicts keeps one copy for duplicate conflict input', async () => {
   await withStore(async (_fake, store) => {
     const conflict = { target: 'log:2026-08-05:오늘', text: '지어낸 충돌 사본', at: 12 }
     await store.addConflicts([conflict, conflict])
-    assert.deepEqual(await store.allConflicts(), [conflict])
+    await store.addConflicts([conflict])
+    assert.deepEqual(await store.allConflicts(), [conflict], '이미 저장된 사본도 다시 넣지 않는다')
   })
 })
 

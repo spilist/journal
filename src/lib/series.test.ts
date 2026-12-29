@@ -63,14 +63,14 @@ test('창은 오늘에 붙어 있고 캘린더가 연속이다 (D14)', () => {
 })
 
 test('전체 창은 기록의 양 끝을 덮는다 — 점수가 아니라 기록이 기준이다', () => {
-  // 점수 없이 로그만 쓴 날이 「전체」에서 빠지면, 그래프의 「전체」와 내려받기의
-  // 「전체」가 다른 뜻이 된다.
+  // 점수 없이 로그만 쓴 날이 「전체」에서 빠지면, 그래프의 「전체」가 기록의
+  // 「전체」와 다른 뜻이 된다.
   const records = [log('2026-07-01'), energy('2026-07-24', '인지', 8)]
   assert.deepEqual(recordBounds(records), { earliest: '2026-07-01', latest: '2026-07-24' })
   assert.equal(windowDates(recordBounds(records), '2026-07-26', null)[0], '2026-07-01')
 })
 
-test('전체 창은 오늘 뒤의 기록까지 덮는다 — 내려받기가 조용히 빠뜨리면 안 된다', () => {
+test('전체 창은 오늘 뒤의 기록까지 덮는다', () => {
   const b = bounds({ earliest: '2026-07-20', latest: '2026-07-30' })
   assert.equal(windowEnd(b, '2026-07-26', null), '2026-07-30')
   // 「최근 N주」 창은 오늘에서 끊는다 — 미래는 최근 4주가 아니다.
@@ -79,7 +79,7 @@ test('전체 창은 오늘 뒤의 기록까지 덮는다 — 내려받기가 조
 })
 
 test('windowStart와 windowDates[0]은 모든 창 길이에서 같다 (AC-18)', () => {
-  // 내려받기 범위와 그래프 창이 같은 배열에서 나오므로, 이 등식이 깨지면 둘이 어긋난다.
+  // 창의 시작과 날짜 배열이 어긋나면 첫 날이 통째로 빠진다.
   const cases = [NONE, bounds({ earliest: '2026-01-01', latest: '2026-07-26' }), bounds({ earliest: '2027-01-01', latest: '2027-01-05' })]
   for (const b of cases) {
     for (const days of [1, 30, 60, null]) {
@@ -97,7 +97,7 @@ test('기록이 없으면 오늘 하루짜리 축이다', () => {
   assert.deepEqual(recordBounds([]), { earliest: null, latest: null })
 })
 
-test('전체가 기본 창보다 좁을 수 있다 — 그때도 파일과 창이 같은 범위다', () => {
+test('전체가 기본 창보다 좁을 수 있다', () => {
   // 기록이 20일치뿐이면 「전체」는 창을 넓히는 게 아니라 좁힌다. 의도된 결과다.
   const b = bounds({ earliest: '2026-07-07', latest: '2026-07-26' })
   assert.equal(spanDays(b, '2026-07-26'), 20)
@@ -105,7 +105,7 @@ test('전체가 기본 창보다 좁을 수 있다 — 그때도 파일과 창�
   assert.equal(windowDates(b, '2026-07-26', null).length, 20)
 })
 
-test('내려받기 범위는 양 끝이 포함이고 상한이 있다 (SC-12)', () => {
+test('그래프 전체 창은 양 끝을 포함한다', () => {
   const records = [
     log('2026-06-30'),
     energy('2026-07-01', '인지', 5),

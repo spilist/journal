@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { freshJournal } from './state.harness.ts'
+import { kstDate } from './date.ts'
 
 const KEY = 'log:2026-08-03:오늘'
 
@@ -39,11 +40,12 @@ test('로드 중 입력은 늦게 온 디스크 값으로 화면에서 사라지
     updatedAt: 100,
     syncedAt: 100,
   })
-  store.readDelay(30)
+  const gate = store.holdReads()
 
   const loading = journal.load()
-  await new Promise((resolve) => setTimeout(resolve, 1))
+  await gate.started
   journal.setPinned('# 지어낸 로드 중 입력')
+  gate.release()
   await loading
 
   assert.equal(journal.pinned().data.text, '# 지어낸 로드 중 입력')
@@ -55,13 +57,14 @@ test('「올리기」를 두 번 눌러도 한 번만 간다 — 겹치면 내 �
   // 겹쳐 돌면 먼저 도착한 쪽이 서버에 써지고, 나중 쪽이 그걸 「이 기기가 못 본 값」으로
   // 읽어 **방금 내가 올린 내 글자**를 사본으로 만든다.
   const { journal, store, sync } = await freshJournal()
-  sync.roundTrip(30)
   journal.records[KEY] = rec('지어낸 첫 문장', 100, 50)
+  const gate = sync.holdPush()
 
   const first = journal.pushNow()
-  await new Promise((r) => setTimeout(r, 5))
+  await gate.started
   journal.records[KEY] = rec('지어낸 첫 문장 이어서', 200, 50)
   const second = journal.pushNow()
+  gate.release()
   await Promise.all([first, second])
 
   assert.equal(sync.calls.length, 1, '두 번째 누름은 무시된다')
@@ -90,15 +93,15 @@ test('올리는 동안 친 문장이 응답에 덮이지 않는다 (불변식 3)
   // 왕복과 저장 두 `await` 사이에 디바운스 타이머가 커밋할 수 있다. 그대로 대입하면
   // 방금 친 문장이 화면에서 사라지고 **더티 표시까지 꺼져** 신호가 하나도 없다.
   const { journal, store, sync } = await freshJournal()
-  sync.roundTrip(60)
-  store.writeDelay(60)
   journal.date = KEY.split(':')[1]
   journal.records[KEY] = rec('지어낸 첫 문장', 100, 50)
+  const gate = sync.holdPush()
 
   const pushing = journal.pushNow()
-  await new Promise((r) => setTimeout(r, 80))
+  await gate.started
   journal.setLog('오늘', '지어낸 첫 문장\n올리는 중에 친 문장')
   journal.flush()
+  gate.release()
   await pushing
 
   assert.equal(journal.records[KEY].data.text, '지어낸 첫 문장\n올리는 중에 친 문장')
@@ -183,11 +186,12 @@ test('가져오기는 미리보기 때 비어 있던 자리에는 그대로 쓴�
 test('가져오기의 저장 직전에 다른 탭이 쓴 최신 판본을 덮지 않는다', async () => {
   const { journal, store } = await freshJournal()
   const preview = journal.previewImport('# 26-08-03\n\n## 오늘\n파일에 있던 지어낸 문단\n')
-  store.writeDelay(30)
+  const gate = store.holdWrites()
 
   const importing = journal.applyImport(preview.writes)
-  await new Promise((resolve) => setTimeout(resolve, 5))
+  await gate.started
   store.records.set(KEY, rec('다른 탭의 더 최신 지어낸 문단', Date.now() + 10_000, 0))
+  gate.release()
   const result = await importing
 
   assert.deepEqual(result, { written: 0, skipped: 1 })
@@ -332,11 +336,12 @@ test('다시 읽기의 write-back이 그 사이 다른 탭의 최신 판본을 �
   const { journal, store } = await freshJournal()
   journal.records[KEY] = rec('이 탭의 지어낸 문단', 300, 0)
   store.records.set(KEY, rec('디스크의 오래된 지어낸 문단', 200, 0))
-  store.writeDelay(30)
+  const gate = store.holdWrites()
 
   const reloading = journal.reload()
-  await new Promise((resolve) => setTimeout(resolve, 5))
+  await gate.started
   store.records.set(KEY, rec('다른 탭의 더 최신 지어낸 문단', 400, 0))
+  gate.release()
   await reloading
 
   assert.equal(store.records.get(KEY)?.data.text, '다른 탭의 더 최신 지어낸 문단')
@@ -458,14 +463,15 @@ test('올리는 중 원복한 텍스트는 서버 판본에 덮이지 않게 다
   }
   journal.records.pinned = original
   sync.server.set('pinned', structuredClone(original))
-  sync.roundTrip(30)
+  const gate = sync.holdPush()
 
   journal.setPinned('# 지어낸 변경')
   journal.flush()
   const pushing = journal.pushNow()
-  await new Promise((resolve) => setTimeout(resolve, 5))
+  await gate.started
   journal.setPinned('# 지어낸 원본')
   journal.flush()
+  gate.release()
   await pushing
 
   assert.equal(journal.records.pinned.data.text, original.data.text)
@@ -486,21 +492,22 @@ test('올리는 중 원복한 키는 응답 전 pull에도 보호된다', async 
   journal.records.pinned = original
   store.records.set('pinned', structuredClone(original))
   sync.server.set('pinned', structuredClone(original))
-  sync.responseDelay(50)
+  const gate = sync.holdPush()
 
   journal.setPinned('# 지어낸 변경')
   journal.flush()
   const pushing = journal.pushNow()
-  await new Promise((resolve) => setTimeout(resolve, 5))
+  await gate.started
   journal.setPinned('# 지어낸 원본')
   journal.flush()
 
   await journal.pullNow()
+  gate.release()
+  await pushing
 
   assert.equal(journal.records.pinned.data.text, original.data.text)
   assert.ok(journal.dirtyCount() > 0, '응답 전 pull이 원복을 clean으로 만들면 안 된다')
   assert.equal(sync.server.get('pinned')?.data.text, '# 지어낸 변경')
-  await pushing
 })
 
 test('다른 키를 올리는 중 원복한 텍스트는 새 push의 보호 대상이 아니다', async () => {
@@ -520,17 +527,18 @@ test('다른 키를 올리는 중 원복한 텍스트는 새 push의 보호 대�
     updatedAt: 100,
     syncedAt: 100,
   }
-  sync.responseDelay(50)
+  const gate = sync.holdPush()
 
   journal.setPinned('# 지어낸 고정 노트 변경')
   journal.flush()
   const pushing = journal.pushNow()
-  await new Promise((resolve) => setTimeout(resolve, 5))
+  await gate.started
 
   journal.setLog('오늘', '지어낸 로그 변경')
   journal.flush()
   journal.setLog('오늘', '지어낸 로그 원본')
   journal.flush()
+  gate.release()
   await pushing
 
   assert.equal(journal.records[logKey].data.text, '지어낸 로그 원본')
@@ -548,15 +556,16 @@ test('verdict 없는 push 실패 뒤 원복 메타데이터를 다음 정상 pus
   }
   journal.records.pinned = original
   sync.server.set('pinned', structuredClone(original))
-  sync.roundTrip(30)
   sync.expireSession(true)
+  const gate = sync.holdPush()
 
   journal.setPinned('# 지어낸 변경')
   journal.flush()
   const failed = journal.pushNow()
-  await new Promise((resolve) => setTimeout(resolve, 5))
+  await gate.started
   journal.setPinned('# 지어낸 원본')
   journal.flush()
+  gate.release()
   await failed
 
   assert.ok(journal.dirtyCount() > 0, '응답이 없으면 원복은 다음 push 대상으로 남는다')
@@ -680,4 +689,209 @@ test('빈 이벤트는 가져오기 항목을 만들지 않는다 (D24)', async 
   assert.ok(
     !preview.writes.some((w) => w.key === 'log:2026-08-03:이벤트'),
   )
+})
+
+test('로드 중에 들어온 메모리 판본은 디스크 응답이 덮지 않는다', async () => {
+  const { journal, store } = await freshJournal()
+  store.records.set(KEY, rec('디스크의 옛 지어낸 판', 100, 100))
+  const gate = store.holdReads()
+
+  const loading = journal.load()
+  await gate.started
+  journal.records[KEY] = rec('로드 중에 쓴 지어낸 판', 200, 100)
+  gate.release()
+  await loading
+
+  assert.equal(journal.records[KEY].data.text, '로드 중에 쓴 지어낸 판')
+})
+
+test('더티 레코드가 있으면 pull 커서를 옮기지 않는다', async () => {
+  const { journal, store, sync } = await freshJournal()
+  await store.setMeta('lastPulledAt', 123)
+  store.records.set(KEY, rec('로컬 편집', 200, 100))
+  journal.records[KEY] = rec('로컬 편집', 200, 100)
+  sync.server.set(KEY, rec('서버의 더 새로운 판', 300, 0))
+
+  await journal.pullNow()
+
+  assert.equal(await store.getMeta('lastPulledAt'), 123)
+  assert.equal(journal.diverged, 1)
+})
+
+test('pull 응답을 기다리는 동안 친 글자는 원격 판본이 덮지 않는다', async () => {
+  const { journal, store, sync } = await freshJournal()
+  journal.date = '2026-08-03'
+  sync.server.set(KEY, rec('서버 판', 100, 0))
+  const gate = sync.holdPull()
+
+  const pulling = journal.pullNow()
+  await gate.started
+  journal.setLog('오늘', 'pull 중에 쓴 지어낸 문장')
+  gate.release()
+  await pulling
+
+  assert.equal(journal.records[KEY], undefined, '원격 판본이 pending 키에 쓰이지 않는다')
+  assert.equal(journal.log('오늘').data.text, 'pull 중에 쓴 지어낸 문장')
+  journal.flush()
+  assert.equal(store.records.get(KEY)?.data.text, 'pull 중에 쓴 지어낸 문장')
+})
+
+test('pull 저장 중에 들어온 더 새로운 로컬 판본을 덮지 않는다', async () => {
+  const { journal, store, sync } = await freshJournal()
+  journal.date = '2026-08-03'
+  store.records.set(KEY, rec('로컬 옛 판', 100, 100))
+  sync.server.set(KEY, rec('서버 판', 150, 0))
+  const gate = store.holdWrites()
+
+  const pulling = journal.pullNow()
+  await gate.started
+  journal.records[KEY] = rec('저장 중에 쓴 지어낸 판', 300, 100)
+  gate.release()
+  await pulling
+
+  assert.equal(journal.records[KEY].data.text, '저장 중에 쓴 지어낸 판')
+})
+
+test('저장 중에 고친 판본은 화면과 더티 상태에서 살아남는다', async () => {
+  const { journal, store, sync } = await freshJournal()
+  journal.date = '2026-08-03'
+  sync.server.set(KEY, rec('서버 옛 판', 100, 100))
+  journal.records[KEY] = rec('보낼 판', 200, 100)
+  const gate = store.holdWrites()
+
+  const pushing = journal.pushNow()
+  await gate.started
+  journal.records[KEY] = rec('저장 중에 쓴 지어낸 판', 300, 100)
+  gate.release()
+  await pushing
+
+  const after = journal.records[KEY]
+  assert.equal(after.data.text, '저장 중에 쓴 지어낸 판')
+  assert.ok(after.updatedAt > (after.syncedAt ?? 0))
+})
+
+test('올리는 동안 고친 판본은 더티로 남고 syncedAt은 보낸 판본까지 오른다', async () => {
+  const { journal, sync } = await freshJournal()
+  journal.date = '2026-08-03'
+  sync.server.set(KEY, rec('서버 옛 판', 100, 100))
+  journal.records[KEY] = rec('보낼 판', 200, 100)
+  const gate = sync.holdPush()
+
+  const pushing = journal.pushNow()
+  await gate.started
+  journal.records[KEY] = rec('올리는 중에 쓴 지어낸 판', 300, 100)
+  gate.release()
+  await pushing
+
+  const after = journal.records[KEY]
+  assert.equal(after.data.text, '올리는 중에 쓴 지어낸 판')
+  assert.equal(after.syncedAt, 200)
+  assert.ok(after.updatedAt > (after.syncedAt ?? 0))
+})
+
+test('가져오기에 프록시를 넘겨도 저장 경계에서 벗긴다', async () => {
+  const { journal, store } = await freshJournal()
+  journal.date = '2026-08-03'
+  journal.records[KEY] = rec('프록시로 감싼 지어낸 문장', 100, 0)
+
+  await journal.applyImport([journal.records[KEY]])
+
+  assert.equal(store.records.get(KEY)?.data.text, '프록시로 감싼 지어낸 문장')
+})
+
+test('점수를 바꿔도 디바운스 중인 이유는 남는다', async () => {
+  const { journal, store } = await freshJournal()
+  journal.date = '2026-08-03'
+  journal.setReason('인지', '입력 중인 지어낸 이유')
+
+  journal.toggleScore('인지', 7)
+  assert.equal(journal.energy('인지').data.score, 7)
+  assert.equal(journal.energy('인지').data.reason, '입력 중인 지어낸 이유')
+
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  const committed = store.records.get('energy:2026-08-03:인지')
+  assert.equal(committed?.data.reason, '입력 중인 지어낸 이유')
+
+  journal.flush()
+  const saved = store.records.get('energy:2026-08-03:인지')
+  assert.equal(saved?.data.score, 7)
+  assert.equal(saved?.data.reason, '입력 중인 지어낸 이유')
+})
+
+test('이유 디바운스도 flush가 즉시 커밋한다', async () => {
+  const { journal, store } = await freshJournal()
+  journal.date = '2026-08-03'
+  journal.setReason('인지', 'flush할 지어낸 이유')
+  assert.equal(store.records.get('energy:2026-08-03:인지'), undefined)
+
+  journal.flush()
+
+  assert.equal(store.records.get('energy:2026-08-03:인지')?.data.reason, 'flush할 지어낸 이유')
+})
+
+test('점수 조작 취소는 이유를 지우지 않는다', async () => {
+  const { journal } = await freshJournal()
+  journal.date = '2026-08-03'
+  const key = 'energy:2026-08-03:인지'
+  const before = {
+    key,
+    kind: 'energy',
+    data: { score: 5, reason: '지어낸 이유', scoredAt: 100 },
+    updatedAt: 100,
+    syncedAt: 100,
+  }
+  journal.records[key] = before
+
+  journal.toggleScore('인지', 7)
+  journal.setReason('인지', '조작 중에 바꾼 지어낸 이유')
+  journal.flush()
+  journal.restoreScore(before)
+
+  assert.equal(journal.energy('인지').data.score, 5)
+  assert.equal(journal.energy('인지').data.reason, '조작 중에 바꾼 지어낸 이유')
+})
+
+test('한 번도 안 올린 빈 레코드는 지운다', async () => {
+  const { journal, store } = await freshJournal()
+  journal.date = '2026-08-03'
+  journal.setLog('오늘', '지어낸 임시 문장')
+  journal.flush()
+  assert.ok(store.records.get(KEY))
+
+  journal.setLog('오늘', '')
+  journal.flush()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+
+  assert.equal(journal.records[KEY], undefined)
+  assert.equal(store.records.get(KEY), undefined)
+})
+
+test('충돌 사본을 닫으면 목록과 저장소에서 지운다', async () => {
+  const { journal, store } = await freshJournal()
+  await store.addConflicts([{ target: KEY, text: '지어낸 사본', at: 1 }])
+  journal.conflicts = await store.allConflicts()
+
+  await journal.dismissConflict(journal.conflicts[0].id as number)
+
+  assert.equal(journal.conflicts.length, 0)
+  assert.equal((await store.allConflicts()).length, 0)
+})
+
+test('자동 pull은 최소 간격을 지킨다', async () => {
+  const { journal, sync } = await freshJournal()
+
+  await journal.pullNow({ auto: true })
+  await journal.pullNow({ auto: true })
+
+  assert.equal(sync.pullCalls, 1)
+})
+
+test('앱으로 돌아온 날이 오늘이면 보고 있던 날짜도 따라간다', async () => {
+  const { journal } = await freshJournal()
+  journal.today = '2000-01-01'
+  journal.date = '2000-01-01'
+
+  assert.equal(journal.refreshToday(), true)
+  assert.equal(journal.today, kstDate())
+  assert.equal(journal.date, kstDate())
 })

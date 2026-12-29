@@ -150,6 +150,8 @@ test('망가진 토큰에 예외를 던지지 않는다 — 500이 되면 F-4 �
 })
 
 test('JWKS 를 매번 다시 받지 않는다 — 캐시가 없으면 요청마다 왕복이 붙는다', async () => {
+  // 이 파일은 모듈 캐시를 공유한다. 순서와 무관하게 먼저 키를 채운 뒤 잰다.
+  await check(await token())
   const before = jwksCalls
   await check(await token())
   await check(await token())

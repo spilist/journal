@@ -17,62 +17,35 @@ import {
 } from './state.harness.ts'
 
 const SOURCE = 'export class Journal {}'
-const CHECKOUT = '/tmp/journal-a'
-const SVELTE = '5.56.8'
-const RUNTIME = 'file:///tmp/journal-a/node_modules/svelte/src/internal/client/index.js'
-const HARNESS = 'export function loadJournal() {}'
 
 test('같은 소스·환경은 같은 캐시 키를 쓴다', () => {
-  assert.equal(
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
-  )
-})
-
-test('소스가 바뀌면 캐시를 다시 만든다', () => {
-  assert.notEqual(
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
-    harnessCacheKey(`${SOURCE}\n// changed`, CHECKOUT, SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
-  )
-})
-
-test('다른 클론의 컴파일 산출물을 재사용하지 않는다', () => {
-  assert.notEqual(
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
-    harnessCacheKey(SOURCE, '/tmp/journal-b', SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
-  )
-})
-
-test('컴파일러가 바뀌면 캐시를 다시 만든다', () => {
-  assert.notEqual(
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
-    harnessCacheKey(SOURCE, CHECKOUT, '5.63.0', RUNTIME, HARNESS, ESBUILD_VERSION),
-  )
-})
-
-test('런타임 설치 경로가 바뀌면 캐시를 다시 만든다', () => {
-  assert.notEqual(
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, 'file:///tmp/journal-b/runtime.js', HARNESS, ESBUILD_VERSION),
-  )
-})
-
-test('하네스 변환 로직이 바뀌면 캐시를 다시 만든다', () => {
-  assert.notEqual(
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, ESBUILD_VERSION),
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, `${HARNESS}\n// changed`, ESBUILD_VERSION),
-  )
-})
-
-test('esbuild가 바뀌면 캐시를 다시 만든다', () => {
-  assert.notEqual(
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, '0.28.2'),
-    harnessCacheKey(SOURCE, CHECKOUT, SVELTE, RUNTIME, HARNESS, '0.0.0'),
-  )
-})
-
-test('실제 캐시 경로가 클론·컴파일러·런타임·하네스 정체성을 반영한다', () => {
   const id = harnessCacheIdentity()
+  assert.equal(harnessCacheKey(SOURCE, id), harnessCacheKey(SOURCE, id))
+})
+
+test('캐시 정체성이 바뀌면 키가 바뀐다', () => {
+  const id = harnessCacheIdentity()
+  const changes = [
+    { ...id, checkout: '' },
+    { ...id, checkout: '/tmp/journal-b' },
+    { ...id, svelteVersion: '' },
+    { ...id, svelteVersion: '0.0.0' },
+    { ...id, runtime: '' },
+    { ...id, runtime: 'file:///tmp/journal-b/runtime.js' },
+    { ...id, harnessSource: '' },
+    { ...id, harnessSource: `${id.harnessSource}\n// changed` },
+    { ...id, esbuildVersion: '' },
+    { ...id, esbuildVersion: '0.0.0' },
+  ]
+  for (const changed of changes) {
+    assert.notEqual(harnessCacheKey(SOURCE, id), harnessCacheKey(SOURCE, changed))
+  }
+  assert.notEqual(harnessCacheKey(SOURCE, id), harnessCacheKey(`${SOURCE}\n// changed`, id))
+})
+
+test('실제 환경 정체성이 비어 있지 않다', () => {
+  const id = harnessCacheIdentity()
+  assert.ok(id.checkout)
   assert.equal(id.checkout, fileURLToPath(new URL('.', import.meta.url)))
   assert.match(id.svelteVersion, /^\d+\./)
   assert.equal(id.runtime, import.meta.resolve('svelte/internal/client'))
@@ -81,13 +54,14 @@ test('실제 캐시 경로가 클론·컴파일러·런타임·하네스 정체�
     readFileSync(new URL('./state.harness.ts', import.meta.url), 'utf8'),
   )
   assert.equal(id.esbuildVersion, ESBUILD_VERSION)
+})
 
-  const expected = join(
-    tmpdir(),
-    'journal-state-harness',
-    `${harnessCacheKey(SOURCE, id.checkout, id.svelteVersion, id.runtime, id.harnessSource, id.esbuildVersion)}.mjs`,
+test('캐시 경로가 실제 환경 정체성을 반영한다', () => {
+  const id = harnessCacheIdentity()
+  assert.equal(
+    harnessCachePath(SOURCE),
+    join(tmpdir(), 'journal-state-harness', `${harnessCacheKey(SOURCE, id)}.mjs`),
   )
-  assert.equal(harnessCachePath(SOURCE), expected)
 })
 
 test('loadJournal이 실제 클론의 캐시 경로에 산출물을 만든다', async () => {
